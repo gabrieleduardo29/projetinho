@@ -162,7 +162,7 @@ textarea.inp{height:auto;min-height:90px;padding:10px;resize:vertical;font-size:
 .chip2{border:0;border-radius:16px;background:var(--card);padding:6px 12px;font-size:14px;color:var(--acc);font-weight:600;min-height:34px}
 .pick{max-height:340px;overflow-y:auto;margin-top:8px}
 .pk{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 16px;min-height:52px}
-.pk:first-child{border-top:0}
+.pk:first-child{border-top:0}.pk[hidden]{display:none}
 .pk b{display:block;font-size:15px;font-weight:600}.pk small{color:var(--mut);font-size:13px}
 .meals{list-style:none;margin:8px 0 0;padding:0}
 .meals button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border:0;background:none;padding:6px 0;text-align:left;font-size:16px}
@@ -310,7 +310,7 @@ try{const s=JSON.parse(localStorage.getItem('treino5')||'null');if(s){cfg={...cf
 
 const norm=v=>({sets:v&&typeof v.sets==='object'&&v.sets?v.sets:{},cardio:v&&v.cardio!=null?String(v.cardio):'',done:!!(v&&v.done),note:v&&v.note?String(v.note):'',b:!!(v&&v.b),w:v&&typeof v.w==='string'?v.w.slice(0,40):'',
   acts:v&&Array.isArray(v.acts)?v.acts.filter(x=>x&&typeof x==='object').slice(0,20).map(x=>({a:ACTM[x.a]?x.a:'outro',min:String(x.min??'').slice(0,6),kcal:String(x.kcal??'').slice(0,6)})):null,
-  extra:v&&Array.isArray(v.extra)?v.extra.filter(x=>x&&typeof x==='object').slice(0,20).map(x=>({id:String(x.id||'').slice(0,40)||('e'+Math.random().toString(36).slice(2,8)),n:String(x.n??'').slice(0,120),sets:Math.min(10,Math.max(1,parseInt(x.sets)||3)),reps:String(x.reps??'').slice(0,30),rest:String(x.rest??'').slice(0,30),bw:!!x.bw})):[],
+  extra:v&&Array.isArray(v.extra)?v.extra.filter(x=>x&&typeof x==='object').slice(0,20).map(x=>({id:String(x.id||'').slice(0,40)||('e'+Math.random().toString(36).slice(2,8)),n:String(x.n??'').slice(0,120),sets:Math.min(10,Math.max(1,parseInt(x.sets)||3)),reps:String(x.reps??'').slice(0,30),rest:String(x.rest??'').slice(0,30),bw:!!x.bw,at:String(x.at??'').slice(0,60)})):[],
   skip:v&&Array.isArray(v.skip)?v.skip.filter(s=>typeof s==='string').slice(0,60):[],
   ns:(()=>{const o={};if(v&&v.ns&&typeof v.ns==='object')for(const[k,n]of Object.entries(v.ns)){const q=parseInt(n);if(q>=1&&q<=10)o[String(k).slice(0,60)]=q}return o})(),
   meals:(()=>{const o={};if(v&&v.meals&&typeof v.meals==='object')for(const[k,n]of Object.entries(v.meals))if(n)o[String(k).slice(0,60)]=true;return o})()});
@@ -333,8 +333,12 @@ const dayCardio=k=>{const L=logs[k];if(!L)return 0;if(L.acts)return L.acts.reduc
 const filled=s=>s&&(s.r||s.kg||s.ok);
 const touched=L=>L&&(L.done||num(L.cardio)>0||(L.acts||[]).some(r=>num(r.min)>0)||Object.values(L.sets||{}).some(a=>(a||[]).some(filled)));
 function matActs(){const L=getLog(sel);if(!L.acts)L.acts=defActs(planFor(sel),L);return L.acts}
-function exList(k){const P=planFor(k),L=logs[k]||{},sk=L.skip||[],ns=L.ns||{};
-  return (P?P.ex:[]).filter(x=>!sk.includes(x.id)).map(x=>({...x,sets:ns[x.id]||x.sets,extra:false})).concat((L.extra||[]).map((x,i)=>({id:x.id,n:x.n,sets:x.sets,reps:x.reps||'',rest:x.rest||'',note:'',bw:!!x.bw,extra:true,xi:i})))}
+function exList(k){const P=planFor(k),L=logs[k]||{},sk=L.skip||[],ns=L.ns||{},ex=(L.extra||[]).map((x,i)=>({id:x.id,n:x.n,sets:x.sets,reps:x.reps||'',rest:x.rest||'',note:'',bw:!!x.bw,extra:true,xi:i,at:x.at||''}));
+  const tmpl=P?P.ex:[],out=[],used=new Set();
+  for(const x of tmpl){if(!sk.includes(x.id)){out.push({...x,sets:ns[x.id]||x.sets,extra:false});continue}
+    for(const e of ex)if(e.at===x.id&&!used.has(e.xi)){out.push(e);used.add(e.xi)}}
+  for(const e of ex)if(!used.has(e.xi))out.push(e);
+  return out}
 function library(){const m=new Map();for(const id of Object.keys(plan))for(const x of plan[id].ex){if(x.n&&!m.has(x.n.toLowerCase()))m.set(x.n.toLowerCase(),x)}return [...m.values()].sort((a,b)=>a.n.localeCompare(b.n,'pt'))}
 function exStats(k){const L=logs[k],list=[];if(!L)return{list,series:0,reps:0,vol:0};
   let series=0,reps=0,vol=0;
@@ -376,7 +380,7 @@ function renderHeader(){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
 }
 
-let xpick=false;
+let xpick=false,swapFor=null;
 function renderHoje(){
   const L=logs[sel]||norm(null),P=planFor(sel),w=workoutOf(sel);
   let a1='<div class="pills" role="list">'+Object.keys(plan).map(id=>'<button class="pill'+(w===id?' on':'')+'" data-act="pick" data-w="'+esc(id)+'">'+esc(plan[id].n||'Sem nome')+'</button>').join('')
@@ -397,15 +401,18 @@ function renderHoje(){
         for(let i=0;i<x.sets;i++){const s=a[i]||{};
           a1+='<span class="n">'+(i+1)+'</span>'+(x.bw?'':'<input inputmode="decimal" data-ex="'+esc(x.id)+'" data-i="'+i+'" data-f="kg" value="'+esc(s.kg)+'" aria-label="Carga da série '+(i+1)+'">')+'<input inputmode="'+(x.bw?'text':'numeric')+'" data-ex="'+esc(x.id)+'" data-i="'+i+'" data-f="r" value="'+esc(s.r)+'" placeholder="'+esc(x.reps)+'" aria-label="Repetições da série '+(i+1)+'"><button class="ck'+(s.ok?' on':'')+'" data-act="ok" data-ex="'+esc(x.id)+'" data-i="'+i+'" aria-pressed="'+!!s.ok+'" aria-label="Série '+(i+1)+' feita">✓</button>'}
         a1+='</div><div class="dayed"><span class="mut sm">Séries hoje</span><button class="stp" data-act="ssub" data-id="'+esc(x.id)+'" aria-label="Tirar uma série"'+(x.sets<=1?' disabled':'')+'>−</button><b>'+x.sets+'</b><button class="stp" data-act="sadd" data-id="'+esc(x.id)+'" aria-label="Pôr mais uma série"'+(x.sets>=10?' disabled':'')+'>+</button><span class="sp"></span>'
-          +(x.extra?'<button class="tb red" data-act="xdel" data-j="'+x.xi+'">'+(armed==='x'+x.xi?'Confirmar':'Remover')+'</button>':'<button class="tb red" data-act="skip" data-id="'+esc(x.id)+'">Tirar de hoje</button>')+'</div>';
+          +'<button class="tb" data-act="swapopen" data-id="'+esc(x.id)+'">'+(swapFor===x.id?'Cancelar':'⇄ Trocar exercício')+'</button></div>';
+        if(swapFor===x.id){const have=new Set(xs.map(z=>(z.n||'').toLowerCase()));const lib=library().filter(z=>!have.has(z.n.toLowerCase()));
+          a1+='<p class="mut sm" style="margin:12px 0 0">Trocar <b>'+esc(x.n||'este exercício')+'</b> por:</p><input class="inp" data-filter placeholder="Buscar exercício" aria-label="Buscar exercício" style="margin-top:8px"><div class="grp pick" style="background:var(--fill)">'+lib.map(z=>'<button class="pk" data-act="swapto" data-id="'+esc(x.id)+'" data-to="'+esc(z.id)+'"><b>'+esc(z.n)+'</b><small>'+z.sets+' × '+esc(z.reps)+'</small></button>').join('')
+            +'<button class="pk" data-act="swapto" data-id="'+esc(x.id)+'" data-to="__new" data-keep><b>Outro exercício</b><small>digitar o nome</small></button><button class="pk" data-act="swapto" data-id="'+esc(x.id)+'" data-to="__none" data-keep><b style="color:var(--cta)">Só tirar de hoje</b><small>sem colocar outro no lugar</small></button></div>'}
         a1+='</div>'}
       a1+='</div>'}
     a1+='</div>'}
-  const sk=(L.skip||[]).map(id=>(P&&P.ex.find(x=>x.id===id))).filter(Boolean);
+  const sk=(L.skip||[]).filter(id=>!(L.extra||[]).some(e=>e.at===id)).map(id=>(P&&P.ex.find(x=>x.id===id))).filter(Boolean);
   if(sk.length)a1+='<div class="skipped"><span class="mut sm">Fora de hoje:</span>'+sk.map(x=>'<button class="chip2" data-act="unskip" data-id="'+esc(x.id)+'">↺ '+esc(x.n)+'</button>').join('')+'</div>';
   a1+='<button class="add" data-act="xpick" aria-expanded="'+xpick+'">'+(xpick?'Fechar':'+ Adicionar exercício hoje')+'</button>';
   if(xpick){const have=new Set(xs.map(x=>(x.n||'').toLowerCase()));const lib=library().filter(x=>!have.has(x.n.toLowerCase()));
-    a1+='<div class="grp pick">'+lib.map(x=>'<button class="pk" data-act="xlib" data-id="'+esc(x.id)+'"><b>'+esc(x.n)+'</b><small>'+x.sets+' × '+esc(x.reps)+'</small></button>').join('')+'<button class="pk" data-act="xnew"><b>Outro exercício</b><small>digitar o nome</small></button></div>'}
+    a1+='<input class="inp" data-filter placeholder="Buscar exercício" aria-label="Buscar exercício" style="margin-top:8px"><div class="grp pick">'+lib.map(x=>'<button class="pk" data-act="xlib" data-id="'+esc(x.id)+'"><b>'+esc(x.n)+'</b><small>'+x.sets+' × '+esc(x.reps)+'</small></button>').join('')+'<button class="pk" data-act="xnew" data-keep><b>Outro exercício</b><small>digitar o nome</small></button></div>'}
   const acts=actsOf(sel);
   let a2='<div class="card" style="margin-top:14px"><div class="row"><h2>Atividades</h2><span class="sp"></span><span class="kt" id="kTot">'+fmt(acts.reduce((s,r)=>s+kOf(r),0))+' kcal</span></div><p class="mut sm" id="kDay" style="margin:4px 0 0">'+dayLine()+'</p>';
   if(P&&P.c)a2+='<p class="mut sm" style="margin:4px 0 0">Cardio sugerido: '+esc(P.c.t)+(P.c.min?' · '+esc(P.c.min)+' min':'')+'</p>';
@@ -525,6 +532,7 @@ document.addEventListener('input',e=>{
   if(el.dataset.pt&&plan[k]){plan[k][el.dataset.pt]=el.value;savePlan();return}
   if(el.dataset.pe&&plan[k]){const x=plan[k].ex[+el.dataset.j];if(!x)return;const f=el.dataset.pe;x[f]=f==='bw'?el.checked:f==='sets'?Math.min(10,Math.max(1,parseInt(el.value)||1)):el.value;savePlan();return}
   if(el.dataset.pc&&plan[k]){const c=plan[k].c;if(!c)return;c[el.dataset.pc]=el.dataset.pc==='min'?Math.max(0,+el.value||0):el.value;savePlan();return}
+  if(el.dataset.filter!==undefined){const q=el.value.trim().toLowerCase(),box=el.nextElementSibling;if(box)box.querySelectorAll('.pk:not([data-keep])').forEach(p=>{p.hidden=!!q&&!p.textContent.toLowerCase().includes(q)});return}
   if(el.dataset.aa){const r=matActs()[+el.dataset.j];if(!r)return;r[el.dataset.aa]=el.value.trim();save();refreshKcal();return}
   if(el.dataset.xn){const x=(getLog(sel).extra||[])[+el.dataset.xn];if(x){x.n=el.value;save()}return}
   if(el.dataset.ex){const L=getLog(sel),a=L.sets[el.dataset.ex]||(L.sets[el.dataset.ex]=[]),i=+el.dataset.i;for(let j=0;j<=i;j++)a[j]=a[j]||{};a[i][el.dataset.f]=el.value.trim();save();return}
@@ -546,6 +554,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;let act=b.dataset.act;const j=+b.dataset.j,P=plan[editW];
   if(!['del','reset','adel','xdel','delW','syncoff'].includes(act))armed='';
   if(act!=='xpick'&&act!=='xlib'&&act!=='xnew'&&act!=='tog'&&act!=='ok')xpick=false;
+  if(act!=='swapopen'&&act!=='swapto'&&act!=='ok')swapFor=null;
   if(act==='prev'||act==='next'){sel=key(addD(parse(sel),act==='prev'?-1:1));openEx=undefined;showNote=false;render()}
   else if(act==='go'){sel=b.dataset.k;openEx=undefined;showNote=false;tab='hoje';render();window.scrollTo(0,0)}
   else if(act==='pick'){const L=getLog(sel),nw=b.dataset.w;if(workoutOf(sel)!==nw){L.w=nw;L.b=false;if(L.acts&&!L.acts.some(r=>num(r.min)>0||num(r.kcal)>0))L.acts=null;if(nw==='rest')L.done=false;openEx=undefined;save();render()}}
@@ -559,6 +568,18 @@ document.addEventListener('click',e=>{
   else if(act==='meal'){const L=getLog(key(new Date())),m=b.dataset.m;L.meals=L.meals||{};if(L.meals[m])delete L.meals[m];else L.meals[m]=true;save();renderHist()}
   else if(act==='sadd'||act==='ssub'){const L=getLog(sel),id=b.dataset.id,x=exList(sel).find(z=>z.id===id);if(!x)return;const n=Math.min(10,Math.max(1,x.sets+(act==='sadd'?1:-1)));
     if(x.extra){L.extra[x.xi].sets=n}else{const P=planFor(sel),base=(P.ex.find(z=>z.id===id)||{}).sets;L.ns=L.ns||{};if(n===base)delete L.ns[id];else L.ns[id]=n}save();renderHoje()}
+  else if(act==='swapopen'){swapFor=swapFor===b.dataset.id?null:b.dataset.id;renderHoje();const p=document.querySelector('.ib .pick');if(p)p.scrollIntoView({block:'nearest',behavior:'smooth'})}
+  else if(act==='swapto'){const L=getLog(sel),xs=exList(sel),t=xs.find(z=>z.id===b.dataset.id),to=b.dataset.to;swapFor=null;if(!t)return;
+    const anchor=t.extra?t.at:t.id;
+    if(t.extra)L.extra.splice(t.xi,1);else{L.skip=L.skip||[];if(!L.skip.includes(t.id))L.skip.push(t.id)}
+    if(to==='__none'){openEx=undefined;save();renderHoje();toast('Tirado só de hoje');return}
+    let nid;
+    if(to==='__new'){nid='e'+Date.now().toString(36);(L.extra||(L.extra=[])).push({id:nid,n:'',sets:t.sets,reps:t.reps,rest:t.rest,bw:false,at:anchor})}
+    else{const z=library().find(q=>q.id===to);if(!z)return;
+      if((L.skip||[]).includes(z.id)&&z.id===anchor){L.skip=L.skip.filter(s=>s!==z.id);nid=z.id}
+      else if((L.skip||[]).includes(z.id)&&planFor(sel)&&planFor(sel).ex.some(q=>q.id===z.id)){L.skip=L.skip.filter(s=>s!==z.id);nid=z.id}
+      else{const ids=new Set(exList(sel).map(q=>q.id));nid=ids.has(z.id)?'e'+Date.now().toString(36):z.id;(L.extra||(L.extra=[])).push({id:nid,n:z.n,sets:z.sets,reps:z.reps,rest:z.rest,bw:z.bw,at:anchor})}}
+    openEx=nid;save();renderHoje();toast('Exercício trocado só hoje')}
   else if(act==='skip'){const L=getLog(sel),id=b.dataset.id;L.skip=L.skip||[];if(!L.skip.includes(id))L.skip.push(id);if(openEx===id)openEx=undefined;save();renderHoje();toast('Tirado só de hoje')}
   else if(act==='unskip'){const L=getLog(sel);L.skip=(L.skip||[]).filter(s=>s!==b.dataset.id);openEx=b.dataset.id;save();renderHoje()}
   else if(act==='xpick'){xpick=!xpick;renderHoje();if(xpick){const p=document.querySelector('.pick');if(p)p.scrollIntoView({block:'nearest',behavior:'smooth'})}}
