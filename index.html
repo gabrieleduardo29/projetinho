@@ -318,6 +318,8 @@ const fmt=n=>Math.round(n).toLocaleString('pt-BR');
 
 const AG=[['08:00','Café da manhã',0],['12:20','Almoço',0],['15:30','Café da tarde',0],['19:00','Pré-treino',1],['19:10','Treino + cardio',1],['21:00','Janta',0]];
 const AG_URL='gabrieleduardo29.github.io/projetinho/agenda.ics';
+function agCode(){try{return localStorage.getItem('treino5.sync')||''}catch(_){return''}}
+function agUrl(){const c=agCode();return c&&SYNC_URL.startsWith('https://')?SYNC_URL.slice(8)+'?ics='+encodeURIComponent(c.toLowerCase()):AG_URL}
 function okHM(t){return /^([01]\d|2[0-3]):[0-5]\d$/.test(t||'')}
 function cleanAg(v){if(!Array.isArray(v))return null;const o=v.filter(a=>a&&typeof a==='object'&&okHM(a.t)).slice(0,20).map(a=>{const o={t:a.t,n:String(a.n??'').slice(0,40),tr:!!a.tr};if(a.d)o.d=String(a.d).slice(0,800);return o});return o}
 const getAg=()=>(cfg.agenda&&cfg.agenda.length?cfg.agenda:AG.map(a=>({t:a[0],n:a[1],tr:!!a[2]}))).slice().sort((a,b)=>a.t.localeCompare(b.t)).map(a=>[a.t,a.n||'Sem nome',a.tr?1:0,a.d||'']);
@@ -543,7 +545,7 @@ function renderMetas(){
     +'<div class="fr"><label for="cSexo">Sexo</label><select id="cSexo" style="width:150px;height:38px;border:0;border-radius:9px;background:var(--fill);padding:0 10px;font-size:16px"><option value=""'+(cfg.sexo?'':' selected')+'>Escolha</option><option value="m"'+(cfg.sexo==='m'?' selected':'')+'>Masculino</option><option value="f"'+(cfg.sexo==='f'?' selected':'')+'>Feminino</option></select></div></div>'
     +'<div class="card" id="mbmr"></div>';
   h+='</div><div class="side"><p class="lbl" style="margin-top:14px">Horários da alimentação e do treino</p><div class="grp" id="agEd">'+agEditor()+'</div>'
-    +'<div class="card"><p class="mut sm" style="margin:0">Assine uma vez e os horários aparecem no seu calendário, com aviso antes de cada refeição e do treino. Atenção: a agenda assinada usa os horários que eu publiquei; o que você mudar acima vale aqui no app.</p><div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn2" style="display:inline-flex;align-items:center;text-decoration:none" href="webcal://'+AG_URL+'">Assinar no iPhone</a><button class="btn2" data-act="agcopy">Copiar link (Google Agenda)</button></div></div>';
+    +'<div class="card"><p class="mut sm" style="margin:0">Assine uma vez e os horários aparecem no seu calendário, com aviso antes de cada refeição e do treino. '+(agCode()?'A agenda acompanha o que você muda aqui (horários, cardápio e datas do projeto); o iPhone atualiza sozinho de tempos em tempos.':'Atenção: sem sincronizar, a agenda assinada usa os horários padrão; o que você mudar acima vale só aqui no app.')+'</p><div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn2" style="display:inline-flex;align-items:center;text-decoration:none" href="webcal://'+agUrl()+'">Assinar no iPhone</a><button class="btn2" data-act="agcopy">Copiar link (Google Agenda)</button></div></div>';
   h+=syncCard();
   h+='<p class="lbl">Backup</p><div class="card"><p class="mut sm" style="margin:0">Os dados ficam só neste iPhone. Exporte um backup de vez em quando e salve no Arquivos ou no iCloud.</p><p class="sm" id="bkInfo" style="margin:8px 0 0"></p><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn2" data-act="exp">Exportar</button><label class="btn2" for="impF" style="display:inline-flex;align-items:center;cursor:pointer">Importar<input type="file" id="impF" class="vh" accept=".json,application/json"></label></div><div class="sm" id="bkMsg" style="margin-top:8px"></div></div></div></div>';
   $('#view').innerHTML=h;renderMetasStats();bkInfo()}
@@ -654,7 +656,7 @@ document.addEventListener('click',e=>{
   else if(act==='agdel'){const j2=+b.dataset.j;if(armed!=='ag'+j2){armed='ag'+j2;$('#agEd').innerHTML=agEditor();return}armed='';matAg().splice(j2,1);save();$('#agEd').innerHTML=agEditor()}
   else if(act==='agsort'){matAg().sort((x,y)=>x.t.localeCompare(y.t));save();$('#agEd').innerHTML=agEditor()}
   else if(act==='agreset'){if(armed!=='agreset'){armed='agreset';$('#agEd').innerHTML=agEditor();return}armed='';delete cfg.agenda;save();$('#agEd').innerHTML=agEditor();toast('Horários restaurados')}
-  else if(act==='agcopy'){const u='https://'+AG_URL;try{navigator.clipboard.writeText(u).then(()=>toast('Link copiado'),()=>toast(u))}catch(_){toast(u)}}
+  else if(act==='agcopy'){const u='https://'+agUrl();try{navigator.clipboard.writeText(u).then(()=>toast('Link copiado'),()=>toast(u))}catch(_){toast(u)}}
   else if(act==='syncon'){const v=($('#syncIn').value||'').trim();if(v.length<3){toast('Código incompleto');return}try{localStorage.setItem('treino5.sync',v)}catch(_){}renderMetas();pullNow()}
   else if(act==='syncoff'){if(armed!=='syncoff'){armed='syncoff';renderMetas();return}armed='';try{localStorage.removeItem('treino5.sync')}catch(_){}setSync('off');renderMetas()}
   else if(act==='syncnow'){pullNow()}
