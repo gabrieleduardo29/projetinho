@@ -177,6 +177,8 @@ textarea.inp{height:auto;min-height:90px;padding:10px;resize:vertical;font-size:
 .pk{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 16px;min-height:52px}
 .pk:first-child{border-top:0}.pk[hidden]{display:none}
 .pk b{display:block;font-size:15px;font-weight:600}.pk small{color:var(--mut);font-size:13px}
+.mhd{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0;text-align:left;min-height:32px}
+.mhd .chev{font-size:16px;color:var(--mut)}
 .meals{list-style:none;margin:8px 0 0;padding:0}
 .meals button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border:0;background:none;padding:6px 0;text-align:left;font-size:16px}
 .meals li+li button{border-top:1px solid var(--line)}
@@ -479,7 +481,10 @@ function refreshKcal(){document.querySelectorAll('[data-aa="kcal"]').forEach(el=
 
 function mealsHTML(){const today=key(new Date()),d=new Date(),items=agToday(d),hm=pad(d.getHours())+':'+pad(d.getMinutes()),L=logs[today]||{},m=L.meals||{};
   const nx=items.find(a=>a[0]>=hm&&!m[a[1]]);
-  let h='<div class="card"><div class="row"><h2>Alimentação de hoje</h2><span class="sp"></span><span class="mut sm">'+items.filter(a=>m[a[1]]).length+'/'+items.length+'</span></div><ul class="meals">';
+  let open=true;try{open=localStorage.getItem('treino5.mealsOpen')!=='0'}catch(_){}
+  let h='<div class="card"><button class="mhd" data-act="mealtog" aria-expanded="'+open+'"><h2>Alimentação de hoje</h2><span class="sp"></span><span class="mut sm">'+items.filter(a=>m[a[1]]).length+'/'+items.length+'</span><span class="chev">'+(open?'⌃':'⌄')+'</span></button>';
+  if(!open)return h+'<p class="sm" style="margin:6px 0 0">'+(nx?'Próximo: <b style="color:var(--acc)">'+nx[0].replace(':','h')+'</b> '+esc(nx[1]):'<span class="mut">Tudo certo por hoje</span>')+'</p></div>';
+  h+='<ul class="meals">';
   for(const a of items){const done=!!m[a[1]],cls=done?'dn':a===nx?'nx':a[0]<hm?'past':'';
     h+='<li class="'+cls+'"><button data-act="meal" data-m="'+esc(a[1])+'" aria-pressed="'+done+'"><span class="mk">'+(done?'✓':'')+'</span><b>'+a[0].replace(':','h')+'</b><span class="mn">'+esc(a[1])+'</span>'+(a===nx?'<span class="nxt">próximo</span>':'')+'</button></li>'}
   return h+'</ul></div>'}
@@ -599,6 +604,7 @@ document.addEventListener('click',e=>{
     save();renderHoje()}
   else if(act==='done'){const L=getLog(sel);L.done=!L.done;save();renderHoje();if(L.done){const s=$('#sum');if(s)s.scrollIntoView({behavior:'smooth',block:'start'});toast('Treino concluído')}}
   else if(act==='note'){showNote=true;renderHoje();const n=$('#note');if(n)n.focus()}
+  else if(act==='mealtog'){let o=true;try{o=localStorage.getItem('treino5.mealsOpen')!=='0';localStorage.setItem('treino5.mealsOpen',o?'0':'1')}catch(_){}renderHist()}
   else if(act==='meal'){const L=getLog(key(new Date())),m=b.dataset.m;L.meals=L.meals||{};if(L.meals[m])delete L.meals[m];else L.meals[m]=true;save();renderHist()}
   else if(act==='sadd'||act==='ssub'){const L=getLog(sel),id=b.dataset.id,x=exList(sel).find(z=>z.id===id);if(!x)return;const n=Math.min(10,Math.max(1,x.sets+(act==='sadd'?1:-1)));
     if(x.extra){L.extra[x.xi].sets=n}else{const P=planFor(sel),base=(P.ex.find(z=>z.id===id)||{}).sets;L.ns=L.ns||{};if(n===base)delete L.ns[id];else L.ns[id]=n}save();renderHoje()}
