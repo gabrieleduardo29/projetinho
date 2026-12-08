@@ -185,6 +185,8 @@ textarea.inp{height:auto;min-height:90px;padding:10px;resize:vertical;font-size:
 .meals .mk{width:24px;height:24px;border-radius:12px;box-shadow:inset 0 0 0 2px var(--line);display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
 .meals b{min-width:50px;color:var(--acc)}
 .meals .mn{flex:1}
+.meals .fd{display:block;font-size:13px;line-height:1.45;color:var(--mut);margin-top:2px}
+.agd{grid-column:1/-1;border:0;border-radius:9px;background:var(--fill);padding:8px;font:inherit;font-size:15px;line-height:1.4;resize:vertical;width:100%;min-height:40px}
 .meals .past b,.meals .past .mn{color:var(--mut)}
 .meals .dn .mk{background:var(--ok);box-shadow:none;color:#fff}
 .meals .dn .mn{color:var(--mut);text-decoration:line-through}
@@ -317,8 +319,8 @@ const fmt=n=>Math.round(n).toLocaleString('pt-BR');
 const AG=[['08:00','Café da manhã',0],['12:20','Almoço',0],['15:30','Café da tarde',0],['19:00','Pré-treino',1],['19:10','Treino + cardio',1],['21:00','Janta',0]];
 const AG_URL='gabrieleduardo29.github.io/projetinho/agenda.ics';
 function okHM(t){return /^([01]\d|2[0-3]):[0-5]\d$/.test(t||'')}
-function cleanAg(v){if(!Array.isArray(v))return null;const o=v.filter(a=>a&&typeof a==='object'&&okHM(a.t)).slice(0,20).map(a=>({t:a.t,n:String(a.n??'').slice(0,40),tr:!!a.tr}));return o}
-const getAg=()=>(cfg.agenda&&cfg.agenda.length?cfg.agenda:AG.map(a=>({t:a[0],n:a[1],tr:!!a[2]}))).slice().sort((a,b)=>a.t.localeCompare(b.t)).map(a=>[a.t,a.n||'Sem nome',a.tr?1:0]);
+function cleanAg(v){if(!Array.isArray(v))return null;const o=v.filter(a=>a&&typeof a==='object'&&okHM(a.t)).slice(0,20).map(a=>{const o={t:a.t,n:String(a.n??'').slice(0,40),tr:!!a.tr};if(a.d)o.d=String(a.d).slice(0,800);return o});return o}
+const getAg=()=>(cfg.agenda&&cfg.agenda.length?cfg.agenda:AG.map(a=>({t:a[0],n:a[1],tr:!!a[2]}))).slice().sort((a,b)=>a.t.localeCompare(b.t)).map(a=>[a.t,a.n||'Sem nome',a.tr?1:0,a.d||'']);
 const agToday=d=>{const wd=d.getDay();return getAg().filter(a=>!a[2]||(wd>=1&&wd<=5))};
 function matAg(){if(!cfg.agenda||!cfg.agenda.length)cfg.agenda=AG.map(a=>({t:a[0],n:a[1],tr:!!a[2]}));return cfg.agenda}
 let cfg={start:'2026-12-07',end:'2027-01-10',goal:170,peso:'',perWeek:5,altura:'',idade:'',sexo:''};
@@ -486,7 +488,7 @@ function mealsHTML(){const today=key(new Date()),d=new Date(),items=agToday(d),h
   if(!open)return h+'<p class="sm" style="margin:6px 0 0">'+(nx?'Próximo: <b style="color:var(--acc)">'+nx[0].replace(':','h')+'</b> '+esc(nx[1]):'<span class="mut">Tudo certo por hoje</span>')+'</p></div>';
   h+='<ul class="meals">';
   for(const a of items){const done=!!m[a[1]],cls=done?'dn':a===nx?'nx':a[0]<hm?'past':'';
-    h+='<li class="'+cls+'"><button data-act="meal" data-m="'+esc(a[1])+'" aria-pressed="'+done+'"><span class="mk">'+(done?'✓':'')+'</span><b>'+a[0].replace(':','h')+'</b><span class="mn">'+esc(a[1])+'</span>'+(a===nx?'<span class="nxt">próximo</span>':'')+'</button></li>'}
+    h+='<li class="'+cls+'"><button data-act="meal" data-m="'+esc(a[1])+'" aria-pressed="'+done+'"><span class="mk">'+(done?'✓':'')+'</span><b>'+a[0].replace(':','h')+'</b><span class="mn">'+esc(a[1])+(a[3]?'<small class="fd">'+esc(a[3]).replace(/\n/g,'<br>')+'</small>':'')+'</span>'+(a===nx?'<span class="nxt">próximo</span>':'')+'</button></li>'}
   return h+'</ul></div>'}
 function renderHist(){
   const p=proj();let c='<div class="card"><div class="row"><h2>'+p.weeks+' semanas</h2><span class="sp"></span><span class="mut sm">'+p.s.getDate()+' '+MES[p.s.getMonth()]+' – '+p.e.getDate()+' '+MES[p.e.getMonth()]+'</span></div><div class="cal">';
@@ -546,7 +548,7 @@ function renderMetas(){
   h+='<p class="lbl">Backup</p><div class="card"><p class="mut sm" style="margin:0">Os dados ficam só neste iPhone. Exporte um backup de vez em quando e salve no Arquivos ou no iCloud.</p><p class="sm" id="bkInfo" style="margin:8px 0 0"></p><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn2" data-act="exp">Exportar</button><label class="btn2" for="impF" style="display:inline-flex;align-items:center;cursor:pointer">Importar<input type="file" id="impF" class="vh" accept=".json,application/json"></label></div><div class="sm" id="bkMsg" style="margin-top:8px"></div></div></div></div>';
   $('#view').innerHTML=h;renderMetasStats();bkInfo()}
 function agEditor(){const L=(cfg.agenda&&cfg.agenda.length?cfg.agenda:AG.map(a=>({t:a[0],n:a[1],tr:!!a[2]})));
-  return L.map((a,j)=>'<div class="agr"><input type="time" data-ag="t" data-j="'+j+'" value="'+esc(a.t)+'" aria-label="Horário"><input data-ag="n" data-j="'+j+'" value="'+esc(a.n)+'" placeholder="Nome" aria-label="Nome"><label class="du"><input type="checkbox" data-ag="tr" data-j="'+j+'"'+(a.tr?' checked':'')+'>seg–sex</label><button class="x'+(armed==='ag'+j?' arm':'')+'" data-act="agdel" data-j="'+j+'" aria-label="Remover horário">'+(armed==='ag'+j?'Remover':'✕')+'</button></div>').join('')
+  return L.map((a,j)=>'<div class="agr"><input type="time" data-ag="t" data-j="'+j+'" value="'+esc(a.t)+'" aria-label="Horário"><input data-ag="n" data-j="'+j+'" value="'+esc(a.n)+'" placeholder="Nome" aria-label="Nome"><label class="du"><input type="checkbox" data-ag="tr" data-j="'+j+'"'+(a.tr?' checked':'')+'>seg–sex</label><button class="x'+(armed==='ag'+j?' arm':'')+'" data-act="agdel" data-j="'+j+'" aria-label="Remover horário">'+(armed==='ag'+j?'Remover':'✕')+'</button><textarea class="agd" data-ag="d" data-j="'+j+'" rows="2" placeholder="O que comer (opcional)" aria-label="O que comer">'+esc(a.d||'')+'</textarea></div>').join('')
     +'<div class="agf"><button class="tb" data-act="agadd">+ Horário</button><span class="sp"></span><button class="tb" data-act="agsort">Ordenar</button>'+(cfg.agenda&&cfg.agenda.length?'<button class="tb red" data-act="agreset">'+(armed==='agreset'?'Confirmar':'Restaurar')+'</button>':'')+'</div>'}
 function renderBmr(){const el=$('#mbmr');if(!el)return;const b=bmr();
   el.innerHTML=b?'<div class="row"><h2>Metabolismo basal</h2><span class="sp"></span><span class="kt">'+fmt(b)+' kcal/dia</span></div><p class="mut sm" style="margin:6px 0 0">Sem treino, o seu gasto fica em torno de <b>'+fmt(b*1.2)+' kcal/dia</b>. Nos dias de treino, o app soma o gasto das atividades. Calculado pela fórmula de Mifflin-St Jeor: é uma estimativa; a nutricionista pode ter números mais precisos.</p>'
@@ -570,7 +572,7 @@ document.addEventListener('input',e=>{
   if(el.dataset.pe&&plan[k]){const x=plan[k].ex[+el.dataset.j];if(!x)return;const f=el.dataset.pe;x[f]=f==='bw'?el.checked:f==='sets'?Math.min(10,Math.max(1,parseInt(el.value)||1)):el.value;savePlan();return}
   if(el.dataset.pc&&plan[k]){const c=plan[k].c;if(!c)return;c[el.dataset.pc]=el.dataset.pc==='min'?Math.max(0,+el.value||0):el.value;savePlan();return}
   if(el.dataset.filter!==undefined){const q=el.value.trim().toLowerCase(),box=el.nextElementSibling;if(box)box.querySelectorAll('.pk:not([data-keep])').forEach(p=>{p.hidden=!!q&&!p.textContent.toLowerCase().includes(q)});return}
-  if(el.dataset.ag){const A=matAg(),a=A[+el.dataset.j];if(!a)return;const f=el.dataset.ag;if(f==='t'){if(!okHM(el.value))return;a.t=el.value}else if(f==='n')a.n=el.value.slice(0,40);else a.tr=el.checked;save();return}
+  if(el.dataset.ag){const A=matAg(),a=A[+el.dataset.j];if(!a)return;const f=el.dataset.ag;if(f==='t'){if(!okHM(el.value))return;a.t=el.value}else if(f==='n')a.n=el.value.slice(0,40);else if(f==='d')a.d=el.value.slice(0,800);else a.tr=el.checked;save();return}
   if(el.dataset.aa){const r=matActs()[+el.dataset.j];if(!r)return;r[el.dataset.aa]=el.value.trim();save();refreshKcal();return}
   if(el.dataset.xn){const x=(getLog(sel).extra||[])[+el.dataset.xn];if(x){x.n=el.value;save()}return}
   if(el.dataset.ex&&el.dataset.wu){const L=getLog(sel);L.warm=L.warm||{};const a=L.warm[el.dataset.ex]||(L.warm[el.dataset.ex]=[]),i=+el.dataset.i;for(let j=0;j<=i;j++)a[j]=a[j]||{};a[i][el.dataset.f]=el.value.trim();save();return}
