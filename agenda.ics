@@ -18,12 +18,13 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:projetinho-cafe@gabrieleduardo29.github.io
-DTSTAMP:20261208T133927Z
+DTSTAMP:20261208T203004Z
 DTSTART;TZID=America/Sao_Paulo:20261208T080000
 DTEND;TZID=America/Sao_Paulo:20261208T082000
-RRULE:FREQ=DAILY;UNTIL=20270111T025959Z
+RRULE:FREQ=DAILY;UNTIL=20270116T025959Z
 SUMMARY:Café da manhã
-DESCRIPTION:Projetinho
+DESCRIPTION:1 pão francês (50g) + 2 ovos\n\nProjetinho: https://gabrieled
+ uardo29.github.io/projetinho/
 BEGIN:VALARM
 ACTION:DISPLAY
 DESCRIPTION:Café da manhã
@@ -32,12 +33,16 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:projetinho-almoco@gabrieleduardo29.github.io
-DTSTAMP:20261208T133927Z
+DTSTAMP:20261208T203004Z
 DTSTART;TZID=America/Sao_Paulo:20261208T122000
 DTEND;TZID=America/Sao_Paulo:20261208T130000
-RRULE:FREQ=DAILY;UNTIL=20270111T025959Z
+RRULE:FREQ=DAILY;UNTIL=20270116T025959Z
 SUMMARY:Almoço
-DESCRIPTION:Projetinho
+DESCRIPTION:Arroz 120g · Carne 120g · Legumes 150g · Salada à vontade 
+ · 1 mexerica pequena\nTroca do arroz: integral 150g\, purê de batata 200
+ g\, purê de mandioquinha 150g\, batata-doce 150g\, batata assada 150g ou 
+ macarrão 100g\nTroca da fruta: 1 laranja-pera ou 1 fatia de abacaxi\n\nPr
+ ojetinho: https://gabrieleduardo29.github.io/projetinho/
 BEGIN:VALARM
 ACTION:DISPLAY
 DESCRIPTION:Almoço
@@ -46,12 +51,14 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:projetinho-lanche@gabrieleduardo29.github.io
-DTSTAMP:20261208T133927Z
+DTSTAMP:20261208T203004Z
 DTSTART;TZID=America/Sao_Paulo:20261208T153000
 DTEND;TZID=America/Sao_Paulo:20261208T154500
-RRULE:FREQ=DAILY;UNTIL=20270111T025959Z
+RRULE:FREQ=DAILY;UNTIL=20270116T025959Z
 SUMMARY:Café da tarde
-DESCRIPTION:Projetinho
+DESCRIPTION:1 banana pequena + 200ml de leite semidesnatado + 1 dosador de 
+ Beef Protein (40g)\n\nProjetinho: https://gabrieleduardo29.github.io/proje
+ tinho/
 BEGIN:VALARM
 ACTION:DISPLAY
 DESCRIPTION:Café da tarde
@@ -60,12 +67,14 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:projetinho-pre@gabrieleduardo29.github.io
-DTSTAMP:20261208T133927Z
+DTSTAMP:20261208T203004Z
 DTSTART;TZID=America/Sao_Paulo:20261208T190000
 DTEND;TZID=America/Sao_Paulo:20261208T191000
-RRULE:FREQ=WEEKLY;UNTIL=20270111T025959Z;BYDAY=MO,TU,WE,TH,FR
+RRULE:FREQ=WEEKLY;UNTIL=20270116T025959Z;BYDAY=MO,TU,WE,TH,FR
 SUMMARY:Pré-treino
-DESCRIPTION:Projetinho
+DESCRIPTION:1 fatia de pão integral + 1 colher rasa de doce de leite (20g)
+ \nou 1 fatia de pão integral + 1 colher de pasta de amendoim (15g)\n\nPro
+ jetinho: https://gabrieleduardo29.github.io/projetinho/
 BEGIN:VALARM
 ACTION:DISPLAY
 DESCRIPTION:Pré-treino
@@ -74,12 +83,12 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:projetinho-treino@gabrieleduardo29.github.io
-DTSTAMP:20261208T133927Z
+DTSTAMP:20261208T203004Z
 DTSTART;TZID=America/Sao_Paulo:20261208T191000
 DTEND;TZID=America/Sao_Paulo:20261208T204000
-RRULE:FREQ=WEEKLY;UNTIL=20270111T025959Z;BYDAY=MO,TU,WE,TH,FR
+RRULE:FREQ=WEEKLY;UNTIL=20270116T025959Z;BYDAY=MO,TU,WE,TH,FR
 SUMMARY:Treino + cardio
-DESCRIPTION:Abra o Projetinho: https://gabrieleduardo29.github.io/projetinho/
+DESCRIPTION:Projetinho: https://gabrieleduardo29.github.io/projetinho/
 BEGIN:VALARM
 ACTION:DISPLAY
 DESCRIPTION:Treino + cardio
@@ -88,12 +97,16 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:projetinho-janta@gabrieleduardo29.github.io
-DTSTAMP:20261208T133927Z
+DTSTAMP:20261208T203004Z
 DTSTART;TZID=America/Sao_Paulo:20261208T210000
 DTEND;TZID=America/Sao_Paulo:20261208T213000
-RRULE:FREQ=DAILY;UNTIL=20270111T025959Z
+RRULE:FREQ=DAILY;UNTIL=20270116T025959Z
 SUMMARY:Janta
-DESCRIPTION:Projetinho
+DESCRIPTION:Arroz 120g · Carne 120g · Legumes 150g · Salada à vontade 
+ · 1 mexerica pequena\nTroca do arroz: integral 150g\, purê de batata 200
+ g\, purê de mandioquinha 150g\, batata-doce 150g\, batata assada 150g ou 
+ macarrão 100g\nTroca da fruta: 1 laranja-pera ou 1 fatia de abacaxi\n\nPr
+ ojetinho: https://gabrieleduardo29.github.io/projetinho/
 BEGIN:VALARM
 ACTION:DISPLAY
 DESCRIPTION:Janta
