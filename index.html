@@ -513,11 +513,11 @@ function setupHTML(){
   const p=setupProv||aiProv()||'gemini';
   let h='<div class="card"><h2>Ligar a IA</h2><p class="mut sm">Escolha qual IA usar. A chave fica guardada só neste iPhone e vai direto para o serviço escolhido.</p>'
     +'<div class="pills" style="margin:10px 0 0;padding:0"><button class="pill'+(p==='gemini'?' on':'')+'" data-act="prov" data-p="gemini" style="background:'+(p==='gemini'?'':'var(--fill)')+'">Gemini (Google)</button><button class="pill'+(p==='claude'?' on':'')+'" data-act="prov" data-p="claude" style="background:'+(p==='claude'?'':'var(--fill)')+'">Claude</button></div>';
-  if(p==='gemini')h+='<p class="sm" style="margin:12px 0 0">Crie uma chave grátis no <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc)">Google AI Studio</a> com a sua conta Google. Ela começa com <b>AIza</b>. A conta tem uma cota gratuita; a busca no Google pode ser cobrada se passar dela ou exigir faturamento ativado.</p>'
+  if(p==='gemini')h+='<p class="sm" style="margin:12px 0 0">Crie uma chave grátis no <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc)">Google AI Studio</a> com a sua conta Google. Copie a chave inteira. A conta tem uma cota gratuita; a busca no Google pode ser cobrada se passar dela ou exigir faturamento ativado.</p>'
     +'<p class="sm mut" style="margin:8px 0 0">O Gemini pesquisa no Google inteiro, sem filtro por site. Por isso o app descarta as fontes fora da lista científica e tira da resposta os trechos que só se apoiavam nelas.</p>';
   else h+='<p class="sm" style="margin:12px 0 0">Crie uma chave em <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--acc)">platform.claude.com</a>. Ela começa com <b>sk-ant-</b>. É cobrada à parte da assinatura, por uso; defina um limite de gasto.</p>'
     +'<p class="sm mut" style="margin:8px 0 0">O Claude pesquisa só nos sites da lista científica: o bloqueio é feito na própria busca.</p>';
-  h+='<input class="inp" id="akey" type="password" autocomplete="off" placeholder="'+(p==='gemini'?'AIza...':'sk-ant-...')+'" style="margin-top:12px" aria-label="Chave da API"><button class="cta" data-act="savekey" data-p="'+p+'" style="margin-top:12px">Salvar e ligar</button></div>';
+  h+='<input class="inp" id="akey" type="password" autocomplete="off" placeholder="Cole a chave aqui" style="margin-top:12px" aria-label="Chave da API"><button class="cta" data-act="savekey" data-p="'+p+'" style="margin-top:12px">Salvar e ligar</button></div>';
   if(aiKey())h+='<button class="tb" data-act="cancelsetup" style="margin-top:8px">Cancelar</button>';
   return h}
 function renderIA(){
@@ -632,8 +632,7 @@ document.addEventListener('click',e=>{
   else if(act==='send')askAI();
   else if(act==='sugg'){$('#q').value=b.textContent;askAI()}
   else if(act==='savekey'){const p=b.dataset.p,v=($('#akey').value||'').trim();
-    if(p==='gemini'&&!/^AIza/.test(v)){toast('A chave do Gemini começa com AIza');return}
-    if(p==='claude'&&!/^sk-ant-/.test(v)){toast('A chave do Claude começa com sk-ant-');return}
+    if(v.length<20||/\s/.test(v)){toast('Essa chave parece incompleta. Copie de novo, inteira.');return}
     ls(p==='gemini'?'treino5.gk':'treino5.ak',v);ls('treino5.ap',p);setupProv='';render();toast('IA ligada')}
   else if(act==='prov'){const p=b.dataset.p;if(ls(p==='gemini'?'treino5.gk':'treino5.ak')){ls('treino5.ap',p);setupProv='';toast('Usando '+(p==='gemini'?'Gemini':'Claude'))}else setupProv=p;renderIA()}
   else if(act==='cancelsetup'){setupProv='';renderIA()}
