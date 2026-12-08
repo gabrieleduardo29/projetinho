@@ -653,7 +653,7 @@ document.addEventListener('click',e=>{
   else if(act==='agsort'){matAg().sort((x,y)=>x.t.localeCompare(y.t));save();$('#agEd').innerHTML=agEditor()}
   else if(act==='agreset'){if(armed!=='agreset'){armed='agreset';$('#agEd').innerHTML=agEditor();return}armed='';delete cfg.agenda;save();$('#agEd').innerHTML=agEditor();toast('Horários restaurados')}
   else if(act==='agcopy'){const u='https://'+AG_URL;try{navigator.clipboard.writeText(u).then(()=>toast('Link copiado'),()=>toast(u))}catch(_){toast(u)}}
-  else if(act==='syncon'){const v=($('#syncIn').value||'').trim();if(v.length<8){toast('Código incompleto');return}try{localStorage.setItem('treino5.sync',v)}catch(_){}renderMetas();pullNow()}
+  else if(act==='syncon'){const v=($('#syncIn').value||'').trim();if(v.length<3){toast('Código incompleto');return}try{localStorage.setItem('treino5.sync',v)}catch(_){}renderMetas();pullNow()}
   else if(act==='syncoff'){if(armed!=='syncoff'){armed='syncoff';renderMetas();return}armed='';try{localStorage.removeItem('treino5.sync')}catch(_){}setSync('off');renderMetas()}
   else if(act==='syncnow'){pullNow()}
   else if(act==='exp')exportData();
@@ -733,7 +733,7 @@ function syncText(){const n=Object.keys(dirty).length,s=syncState.st;
 function syncCard(){const on=!!syncCode();
   return '<p class="lbl">Sincronizar entre aparelhos</p><div class="card"><p class="sm" id="syncSt" style="margin:0">'+syncText()+'</p>'
     +(on?'<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn2" data-act="syncnow">Sincronizar agora</button><span class="sp"></span><button class="tb red" data-act="syncoff">'+(armed==='syncoff'?'Confirmar':'Desligar neste aparelho')+'</button></div>'
-      :'<p class="mut sm" style="margin:8px 0 0">Digite o código de sincronização para guardar os dados na sua planilha Google e ver o mesmo histórico no celular e no computador.</p><input class="inp" id="syncIn" type="password" autocomplete="off" placeholder="Código" style="margin-top:10px" aria-label="Código de sincronização"><button class="btn2" data-act="syncon" style="margin-top:10px">Ligar</button>')
+      :'<p class="mut sm" style="margin:8px 0 0">Digite o código de sincronização para guardar os dados na sua planilha Google e ver o mesmo histórico no celular e no computador.</p><input class="inp" id="syncIn" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Código" style="margin-top:10px" aria-label="Código de sincronização"><button class="btn2" data-act="syncon" style="margin-top:10px">Ligar</button>')
     +'</div>'}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullNow(true)});
 setInterval(()=>{if(document.visibilityState==='visible')pullNow(true)},120000);
