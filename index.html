@@ -542,9 +542,16 @@ async function callClaude(key,hist){
     text+=(b.text||'')+marks.map(n=>'[['+n+']]').join('')}
   return{text:text.trim(),src,via:'Claude · busca restrita às fontes científicas'}}
 async function callGemini(key,hist){
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(gmModel())+':generateContent',{method:'POST',headers:{'x-goog-api-key':key,'content-type':'application/json'},
-    body:JSON.stringify({systemInstruction:{parts:[{text:aiSystem()}]},contents:hist.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),tools:[{google_search:{}}]})});
-  const j=await r.json().catch(()=>null);
+  const body=JSON.stringify({systemInstruction:{parts:[{text:aiSystem()}]},contents:hist.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),tools:[{google_search:{}}]});
+  const models=[...new Set([ls('treino5.gmok')||gmModel(),gmModel(),'gemini-2.5-flash-lite','gemini-2.5-flash'])];
+  let r,j,used='';
+  for(const mdl of models){
+    r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':generateContent',{method:'POST',headers:{'x-goog-api-key':key,'content-type':'application/json'},body});
+    j=await r.json().catch(()=>null);used=mdl;
+    if(r.ok){ls('treino5.gmok',mdl);break}
+    if(r.status!==429&&r.status!==404)break;
+    if(ls('treino5.gmok')===mdl)ls('treino5.gmok',null)}
+  if(!r.ok&&r.status===429)return{err:'O plano gratuito do Gemini não liberou a busca no Google para nenhum modelo agora. Para funcionar sempre, ative o faturamento no Google AI Studio (o plano pago inclui uma cota de buscas grátis por mês) ou tente mais tarde.'};
   if(!r.ok){const m=(j&&j.error&&j.error.message)||'',st=(j&&j.error&&j.error.status)||'';
     return{err:r.status===400&&/API key/i.test(m)||r.status===403&&/key/i.test(m)?'A chave do Gemini não foi aceita. Confira se copiou inteira ou crie outra no AI Studio.':r.status===429||st==='RESOURCE_EXHAUSTED'?'A cota do Gemini acabou por agora (a busca no Google pode precisar de faturamento ativado no AI Studio). Tente mais tarde.':r.status===404?'O modelo do Gemini não foi encontrado. Me avise para eu atualizar o app.':'Não deu certo ('+r.status+'). Tente de novo.'}}
   const cand=(j.candidates||[])[0]||{},gm=cand.groundingMetadata||{};
@@ -562,7 +569,7 @@ async function callGemini(key,hist){
     const pos=text.indexOf(s.t);if(pos>=0)text=text.slice(0,pos+s.t.length)+tag+text.slice(pos+s.t.length)}
   text=text.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
   const sep=gm.searchEntryPoint&&gm.searchEntryPoint.renderedContent||'';
-  return{text:text||'Não encontrei fontes científicas para responder isso com segurança.',src,dropped,via:'Gemini · fontes fora da lista científica descartadas',sep}}
+  return{text:text||'Não encontrei fontes científicas para responder isso com segurança.',src,dropped,via:'Gemini ('+used.replace('gemini-','')+') · fontes fora da lista científica descartadas',sep}}
 async function askAI(){
   const q=($('#q').value||'').trim(),key=aiKey(),prov=aiProv();if(!q||aiBusy||!key)return;
   $('#q').value='';chat.push({role:'user',text:q});aiBusy=true;saveChat();renderIA();
