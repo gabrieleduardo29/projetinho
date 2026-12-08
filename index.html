@@ -158,6 +158,14 @@ textarea.inp{height:auto;min-height:90px;padding:10px;resize:vertical;font-size:
 .sets input.w{background:color-mix(in srgb,var(--cta) 9%,var(--fill))}
 .ck.w.on{background:var(--cta)}
 .wsep{grid-column:1/-1;font-size:11px;color:var(--mut);border-top:1px dashed var(--line);padding-top:6px;margin-top:2px}
+.agr{display:grid;grid-template-columns:118px minmax(0,1fr) auto 32px;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+.agr:first-child{border-top:0}
+.agr input[type=time],.agr input:not([type]){height:40px;border:0;border-radius:9px;background:var(--fill);padding:0 8px;font-size:16px;width:100%}
+.agr input[type=time]{color:var(--acc);font-weight:700}
+.du{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mut);white-space:nowrap}
+.du input{width:18px;height:18px;accent-color:var(--acc)}
+.agf{display:flex;align-items:center;gap:6px;padding:4px 12px 8px;border-top:1px solid var(--line)}
+@media(max-width:400px){.agr{grid-template-columns:112px minmax(0,1fr) 32px}.du{grid-column:2;grid-row:2}}
 .dayed{flex-wrap:wrap;display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .dayed b{min-width:18px;text-align:center}
 .sg{display:inline-flex;align-items:center;gap:8px;margin-right:10px}
@@ -306,7 +314,11 @@ const fmt=n=>Math.round(n).toLocaleString('pt-BR');
 
 const AG=[['08:00','Café da manhã',0],['12:20','Almoço',0],['15:30','Café da tarde',0],['19:00','Pré-treino',1],['19:10','Treino + cardio',1],['21:00','Janta',0]];
 const AG_URL='gabrieleduardo29.github.io/projetinho/agenda.ics';
-const agToday=d=>{const wd=d.getDay();return AG.filter(a=>!a[2]||(wd>=1&&wd<=5))};
+function okHM(t){return /^([01]\d|2[0-3]):[0-5]\d$/.test(t||'')}
+function cleanAg(v){if(!Array.isArray(v))return null;const o=v.filter(a=>a&&typeof a==='object'&&okHM(a.t)).slice(0,20).map(a=>({t:a.t,n:String(a.n??'').slice(0,40),tr:!!a.tr}));return o}
+const getAg=()=>(cfg.agenda&&cfg.agenda.length?cfg.agenda:AG.map(a=>({t:a[0],n:a[1],tr:!!a[2]}))).slice().sort((a,b)=>a.t.localeCompare(b.t)).map(a=>[a.t,a.n||'Sem nome',a.tr?1:0]);
+const agToday=d=>{const wd=d.getDay();return getAg().filter(a=>!a[2]||(wd>=1&&wd<=5))};
+function matAg(){if(!cfg.agenda||!cfg.agenda.length)cfg.agenda=AG.map(a=>({t:a[0],n:a[1],tr:!!a[2]}));return cfg.agenda}
 let cfg={start:'2026-12-07',end:'2027-01-10',goal:170,peso:'',perWeek:5,altura:'',idade:'',sexo:''};
 const ACT=[['musc','Musculação',5.0,0],['musc-v','Musculação intensa',6.0,0],['core','Abdominal',3.8,0],['esteira-incl','Esteira inclinada',6.0,1],['bike-mod','Bike moderada',6.8,1],['bike-leve','Bike leve',3.5,1],['eliptico','Elíptico',5.0,1],['caminhada','Caminhada',3.5,1],['caminhada-leve','Caminhada leve',2.8,1],['corrida','Corrida leve',8.0,1],['natacao','Natação',6.0,1],['cardio-outro','Outro cardio',5.0,1],['outro','Outra atividade',4.0,0]];
 const ACTM={};for(const a of ACT)ACTM[a[0]]=a;
@@ -322,6 +334,7 @@ const norm=v=>({sets:v&&typeof v.sets==='object'&&v.sets?v.sets:{},cardio:v&&v.c
   ns:(()=>{const o={};if(v&&v.ns&&typeof v.ns==='object')for(const[k,n]of Object.entries(v.ns)){const q=parseInt(n);if(q>=1&&q<=10)o[String(k).slice(0,60)]=q}return o})(),
   meals:(()=>{const o={};if(v&&v.meals&&typeof v.meals==='object')for(const[k,n]of Object.entries(v.meals))if(n)o[String(k).slice(0,60)]=true;return o})()});
 for(const k of Object.keys(logs)){if(okKey(k))logs[k]=norm(logs[k]);else delete logs[k]}
+{const ag=cleanAg(cfg.agenda);if(ag&&ag.length)cfg.agenda=ag;else delete cfg.agenda}
 const getLog=k=>logs[k]||(logs[k]=norm(null));
 function cardioAct(t){t=String(t||'').toLowerCase();if(/esteira/.test(t))return'esteira-incl';if(/bike|bicicleta/.test(t))return /leve/.test(t)?'bike-leve':'bike-mod';if(/el[ií]ptico/.test(t))return'eliptico';if(/caminhada/.test(t))return /leve/.test(t)?'caminhada-leve':'caminhada';if(/corrida/.test(t))return'corrida';return'cardio-outro'}
 function workoutOf(k){const L=logs[k];if(!L)return'';if(L.w)return L.w;if(L.b)return'b';
@@ -522,11 +535,14 @@ function renderMetas(){
     +'<div class="fr"><label for="cIdade">Idade</label><input inputmode="numeric" id="cIdade" value="'+esc(cfg.idade)+'" placeholder="30"></div>'
     +'<div class="fr"><label for="cSexo">Sexo</label><select id="cSexo" style="width:150px;height:38px;border:0;border-radius:9px;background:var(--fill);padding:0 10px;font-size:16px"><option value=""'+(cfg.sexo?'':' selected')+'>Escolha</option><option value="m"'+(cfg.sexo==='m'?' selected':'')+'>Masculino</option><option value="f"'+(cfg.sexo==='f'?' selected':'')+'>Feminino</option></select></div></div>'
     +'<div class="card" id="mbmr"></div>';
-  h+='</div><div class="side"><p class="lbl" style="margin-top:14px">Agenda</p><div class="grp"><ul class="agl">'+AG.map(a=>'<li><b>'+a[0].replace(':','h')+'</b>'+esc(a[1])+(a[2]?' <span class="mut sm">(seg a sex)</span>':'')+'</li>').join('')+'</ul></div>'
-    +'<div class="card"><p class="mut sm" style="margin:0">Assine uma vez e os horários aparecem no seu calendário, com aviso antes de cada refeição e do treino. Quando eu mudar os horários aqui, a agenda se atualiza sozinha.</p><div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn2" style="display:inline-flex;align-items:center;text-decoration:none" href="webcal://'+AG_URL+'">Assinar no iPhone</a><button class="btn2" data-act="agcopy">Copiar link (Google Agenda)</button></div></div>';
+  h+='</div><div class="side"><p class="lbl" style="margin-top:14px">Horários da alimentação e do treino</p><div class="grp" id="agEd">'+agEditor()+'</div>'
+    +'<div class="card"><p class="mut sm" style="margin:0">Assine uma vez e os horários aparecem no seu calendário, com aviso antes de cada refeição e do treino. Atenção: a agenda assinada usa os horários que eu publiquei; o que você mudar acima vale aqui no app.</p><div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn2" style="display:inline-flex;align-items:center;text-decoration:none" href="webcal://'+AG_URL+'">Assinar no iPhone</a><button class="btn2" data-act="agcopy">Copiar link (Google Agenda)</button></div></div>';
   h+=syncCard();
   h+='<p class="lbl">Backup</p><div class="card"><p class="mut sm" style="margin:0">Os dados ficam só neste iPhone. Exporte um backup de vez em quando e salve no Arquivos ou no iCloud.</p><p class="sm" id="bkInfo" style="margin:8px 0 0"></p><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn2" data-act="exp">Exportar</button><label class="btn2" for="impF" style="display:inline-flex;align-items:center;cursor:pointer">Importar<input type="file" id="impF" class="vh" accept=".json,application/json"></label></div><div class="sm" id="bkMsg" style="margin-top:8px"></div></div></div></div>';
   $('#view').innerHTML=h;renderMetasStats();bkInfo()}
+function agEditor(){const L=(cfg.agenda&&cfg.agenda.length?cfg.agenda:AG.map(a=>({t:a[0],n:a[1],tr:!!a[2]})));
+  return L.map((a,j)=>'<div class="agr"><input type="time" data-ag="t" data-j="'+j+'" value="'+esc(a.t)+'" aria-label="Horário"><input data-ag="n" data-j="'+j+'" value="'+esc(a.n)+'" placeholder="Nome" aria-label="Nome"><label class="du"><input type="checkbox" data-ag="tr" data-j="'+j+'"'+(a.tr?' checked':'')+'>seg–sex</label><button class="x'+(armed==='ag'+j?' arm':'')+'" data-act="agdel" data-j="'+j+'" aria-label="Remover horário">'+(armed==='ag'+j?'Remover':'✕')+'</button></div>').join('')
+    +'<div class="agf"><button class="tb" data-act="agadd">+ Horário</button><span class="sp"></span><button class="tb" data-act="agsort">Ordenar</button>'+(cfg.agenda&&cfg.agenda.length?'<button class="tb red" data-act="agreset">'+(armed==='agreset'?'Confirmar':'Restaurar')+'</button>':'')+'</div>'}
 function renderBmr(){const el=$('#mbmr');if(!el)return;const b=bmr();
   el.innerHTML=b?'<div class="row"><h2>Metabolismo basal</h2><span class="sp"></span><span class="kt">'+fmt(b)+' kcal/dia</span></div><p class="mut sm" style="margin:6px 0 0">Sem treino, o seu gasto fica em torno de <b>'+fmt(b*1.2)+' kcal/dia</b>. Nos dias de treino, o app soma o gasto das atividades. Calculado pela fórmula de Mifflin-St Jeor: é uma estimativa; a nutricionista pode ter números mais precisos.</p>'
     :'<p class="mut sm" style="margin:0">Preencha peso, altura, idade e sexo para o app calcular o seu metabolismo basal, deixar o gasto dos treinos mais preciso e mostrar o gasto do dia inteiro.</p>'}
@@ -549,6 +565,7 @@ document.addEventListener('input',e=>{
   if(el.dataset.pe&&plan[k]){const x=plan[k].ex[+el.dataset.j];if(!x)return;const f=el.dataset.pe;x[f]=f==='bw'?el.checked:f==='sets'?Math.min(10,Math.max(1,parseInt(el.value)||1)):el.value;savePlan();return}
   if(el.dataset.pc&&plan[k]){const c=plan[k].c;if(!c)return;c[el.dataset.pc]=el.dataset.pc==='min'?Math.max(0,+el.value||0):el.value;savePlan();return}
   if(el.dataset.filter!==undefined){const q=el.value.trim().toLowerCase(),box=el.nextElementSibling;if(box)box.querySelectorAll('.pk:not([data-keep])').forEach(p=>{p.hidden=!!q&&!p.textContent.toLowerCase().includes(q)});return}
+  if(el.dataset.ag){const A=matAg(),a=A[+el.dataset.j];if(!a)return;const f=el.dataset.ag;if(f==='t'){if(!okHM(el.value))return;a.t=el.value}else if(f==='n')a.n=el.value.slice(0,40);else a.tr=el.checked;save();return}
   if(el.dataset.aa){const r=matActs()[+el.dataset.j];if(!r)return;r[el.dataset.aa]=el.value.trim();save();refreshKcal();return}
   if(el.dataset.xn){const x=(getLog(sel).extra||[])[+el.dataset.xn];if(x){x.n=el.value;save()}return}
   if(el.dataset.ex&&el.dataset.wu){const L=getLog(sel);L.warm=L.warm||{};const a=L.warm[el.dataset.ex]||(L.warm[el.dataset.ex]=[]),i=+el.dataset.i;for(let j=0;j<=i;j++)a[j]=a[j]||{};a[i][el.dataset.f]=el.value.trim();save();return}
@@ -569,7 +586,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='dJump'){try{e.target.showPicker()}catch(_){}return}
   const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;if(tab!=='treinos')editW=null;armed='';render();window.scrollTo(0,0);return}
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;let act=b.dataset.act;const j=+b.dataset.j,P=plan[editW];
-  if(!['del','reset','adel','xdel','delW','syncoff'].includes(act))armed='';
+  if(!['del','reset','adel','xdel','delW','syncoff','agdel','agreset'].includes(act))armed='';
   if(act!=='xpick'&&act!=='xlib'&&act!=='xnew'&&act!=='tog'&&act!=='ok'&&act!=='okw')xpick=false;
   if(act!=='swapopen'&&act!=='swapto'&&act!=='ok'&&act!=='okw')swapFor=null;
   if(act==='prev'||act==='next'){sel=key(addD(parse(sel),act==='prev'?-1:1));openEx=undefined;showNote=false;render()}
@@ -625,6 +642,10 @@ document.addEventListener('click',e=>{
   else if(act==='reset'&&P){if(armed!=='reset'){armed='reset';renderTreinos();return}armed='';if(DEF[editW])plan[editW]=clone(DEF[editW]);save();renderTreinos();toast('Treino restaurado')}
   else if(act==='delW'&&P){if(armed!=='delW'){armed='delW';renderTreinos();return}armed='';delete plan[editW];editW=null;save();renderHeader();renderTreinos();toast('Treino excluído')}
   else if(act==='agtog'){agOpen=!agOpen;renderHoje()}
+  else if(act==='agadd'){matAg().push({t:'10:00',n:'Lanche',tr:false});save();$('#agEd').innerHTML=agEditor();const ns=document.querySelectorAll('[data-ag="n"]');const l=ns[ns.length-1];if(l){l.focus();l.select()}}
+  else if(act==='agdel'){const j2=+b.dataset.j;if(armed!=='ag'+j2){armed='ag'+j2;$('#agEd').innerHTML=agEditor();return}armed='';matAg().splice(j2,1);save();$('#agEd').innerHTML=agEditor()}
+  else if(act==='agsort'){matAg().sort((x,y)=>x.t.localeCompare(y.t));save();$('#agEd').innerHTML=agEditor()}
+  else if(act==='agreset'){if(armed!=='agreset'){armed='agreset';$('#agEd').innerHTML=agEditor();return}armed='';delete cfg.agenda;save();$('#agEd').innerHTML=agEditor();toast('Horários restaurados')}
   else if(act==='agcopy'){const u='https://'+AG_URL;try{navigator.clipboard.writeText(u).then(()=>toast('Link copiado'),()=>toast(u))}catch(_){toast(u)}}
   else if(act==='syncon'){const v=($('#syncIn').value||'').trim();if(v.length<8){toast('Código incompleto');return}try{localStorage.setItem('treino5.sync',v)}catch(_){}renderMetas();pullNow()}
   else if(act==='syncoff'){if(armed!=='syncoff'){armed='syncoff';renderMetas();return}armed='';try{localStorage.removeItem('treino5.sync')}catch(_){}setSync('off');renderMetas()}
@@ -632,7 +653,7 @@ document.addEventListener('click',e=>{
   else if(act==='exp')exportData();
   else if(act==='impNo'){pending=null;$('#bkMsg').textContent='Importação cancelada.'}
   else if(act==='impOk'&&pending){const d=pending;pending=null;const c=d.cfg||{};
-    cfg={start:okKey(c.start)?c.start:cfg.start,end:okKey(c.end)?c.end:cfg.end,goal:+c.goal>=0?+c.goal:cfg.goal,peso:num(c.peso)>0?String(c.peso):cfg.peso,perWeek:num(c.perWeek)>0?Math.min(7,num(c.perWeek)):cfg.perWeek,altura:num(c.altura)>0?String(c.altura):cfg.altura,idade:num(c.idade)>0?String(c.idade):cfg.idade,sexo:c.sexo==='m'||c.sexo==='f'?c.sexo:cfg.sexo};
+    cfg={start:okKey(c.start)?c.start:cfg.start,end:okKey(c.end)?c.end:cfg.end,goal:+c.goal>=0?+c.goal:cfg.goal,peso:num(c.peso)>0?String(c.peso):cfg.peso,perWeek:num(c.perWeek)>0?Math.min(7,num(c.perWeek)):cfg.perWeek,altura:num(c.altura)>0?String(c.altura):cfg.altura,idade:num(c.idade)>0?String(c.idade):cfg.idade,sexo:c.sexo==='m'||c.sexo==='f'?c.sexo:cfg.sexo};{const ag=cleanAg(c.agenda);if(ag&&ag.length)cfg.agenda=ag}
     logs={};for(const[k,v]of Object.entries(d.logs||{}))if(okKey(k))logs[k]=norm(v);
     plan=cleanPlan(d.plan);editW=null;saveLocal();markChanges();render();toast('Backup importado')}
 });
@@ -678,7 +699,7 @@ async function pushNow(){
   catch(_){setSync('offline')}
   pushing=false;if(Object.keys(dirty).some(k=>!items.find(i=>i.k===k)))schedulePush()}
 function applyRemote(k,v){let o;try{o=JSON.parse(v)}catch(_){return false}
-  if(k==='cfg'){const c=o||{};cfg={start:okKey(c.start)?c.start:cfg.start,end:okKey(c.end)?c.end:cfg.end,goal:+c.goal>=0?+c.goal:cfg.goal,peso:num(c.peso)>0?String(c.peso):'',perWeek:num(c.perWeek)>0?Math.min(7,num(c.perWeek)):cfg.perWeek,altura:num(c.altura)>0?String(c.altura):'',idade:num(c.idade)>0?String(c.idade):'',sexo:c.sexo==='m'||c.sexo==='f'?c.sexo:''};return true}
+  if(k==='cfg'){const c=o||{};cfg={start:okKey(c.start)?c.start:cfg.start,end:okKey(c.end)?c.end:cfg.end,goal:+c.goal>=0?+c.goal:cfg.goal,peso:num(c.peso)>0?String(c.peso):'',perWeek:num(c.perWeek)>0?Math.min(7,num(c.perWeek)):cfg.perWeek,altura:num(c.altura)>0?String(c.altura):'',idade:num(c.idade)>0?String(c.idade):'',sexo:c.sexo==='m'||c.sexo==='f'?c.sexo:''};const ag=cleanAg(c.agenda);if(ag&&ag.length)cfg.agenda=ag;return true}
   if(k==='plan'){plan=cleanPlan(o);return true}
   if(k.startsWith('d:')&&okKey(k.slice(2))){logs[k.slice(2)]=norm(o);return true}
   return false}
