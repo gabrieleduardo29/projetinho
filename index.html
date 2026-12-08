@@ -268,7 +268,7 @@ const fmt=n=>Math.round(n).toLocaleString('pt-BR');
 const AG=[['08:00','Café da manhã',0],['12:20','Almoço',0],['15:30','Café da tarde',0],['19:00','Pré-treino',1],['19:10','Treino + cardio',1],['21:00','Janta',0]];
 const AG_URL='gabrieleduardo29.github.io/projetinho/agenda.ics';
 const agToday=d=>{const wd=d.getDay();return AG.filter(a=>!a[2]||(wd>=1&&wd<=5))};
-let cfg={start:'2026-12-07',end:'2027-01-10',goal:170,peso:'',perWeek:5};
+let cfg={start:'2026-12-07',end:'2027-01-10',goal:170,peso:'',perWeek:5,altura:'',idade:'',sexo:''};
 const ACT=[['musc','Musculação',5.0,0],['musc-v','Musculação intensa',6.0,0],['core','Abdominal',3.8,0],['esteira-incl','Esteira inclinada',6.0,1],['bike-mod','Bike moderada',6.8,1],['bike-leve','Bike leve',3.5,1],['eliptico','Elíptico',5.0,1],['caminhada','Caminhada',3.5,1],['caminhada-leve','Caminhada leve',2.8,1],['corrida','Corrida leve',8.0,1],['natacao','Natação',6.0,1],['cardio-outro','Outro cardio',5.0,1],['outro','Outra atividade',4.0,0]];
 const ACTM={};for(const a of ACT)ACTM[a[0]]=a;
 let logs={};
@@ -286,7 +286,10 @@ const planFor=k=>{const w=workoutOf(k);return w&&w!=='rest'?plan[w]||null:null};
 const dayName=k=>{const P=planFor(k),w=workoutOf(k);return P?P.n:w==='rest'?'Descanso':'Atividade livre'};
 function defActs(P,L){const r=[];if(!P)return r;if(P.ex.some(x=>!x.bw))r.push({a:'musc',min:'',kcal:''});else if(P.ex.length)r.push({a:'core',min:'',kcal:''});if(P.c)r.push({a:cardioAct(P.c.t),min:L&&+L.cardio>0?String(L.cardio):'',kcal:''});return r}
 const actsOf=k=>{const L=logs[k];return L&&L.acts?L.acts:defActs(planFor(k),L)};
-const autoK=r=>{const m=ACTM[r.a]||ACTM.outro;return cfg.peso&&num(r.min)>0?Math.round(m[2]*num(cfg.peso)*num(r.min)/60):0};
+const bmr=()=>{const w=num(cfg.peso),hc=num(cfg.altura),a=num(cfg.idade);if(!(w>0&&hc>0&&a>0&&(cfg.sexo==='m'||cfg.sexo==='f')))return 0;return 10*w+6.25*hc-5*a+(cfg.sexo==='m'?5:-161)};
+const autoK=r=>{const m=ACTM[r.a]||ACTM.outro,mins=num(r.min);if(!(mins>0))return 0;const b=bmr();if(b)return Math.round(m[2]*b/1440*mins);return cfg.peso?Math.round(m[2]*num(cfg.peso)*mins/60):0};
+const dayTotal=k=>{const b=bmr();if(!b)return 0;return Math.round(b*1.2+actsOf(k).reduce((s,r)=>s+Math.max(0,kOf(r)-b/1440*num(r.min)),0))};
+const dayLine=()=>{const b=bmr();if(!b)return 'Cadastre altura, idade e sexo em Metas para ver o gasto do dia inteiro.';const t=dayTotal(sel),tr=t-Math.round(b*1.2);return 'Gasto estimado do dia: <b>'+fmt(t)+' kcal</b> · basal '+fmt(b)+' + rotina '+fmt(b*0.2)+(tr>0?' + treinos '+fmt(tr):'')};
 const kOf=r=>num(r.kcal)>0?Math.round(num(r.kcal)):autoK(r);
 const dayKcal=k=>logs[k]?actsOf(k).reduce((s,r)=>s+kOf(r),0):0;
 const dayCardio=k=>{const L=logs[k];if(!L)return 0;if(L.acts)return L.acts.reduce((s,r)=>s+((ACTM[r.a]||[])[3]?num(r.min):0),0);return num(L.cardio)};
@@ -361,7 +364,7 @@ function renderHoje(){
     h+='</div>'}
   h+='<button class="tb" data-act="xadd" style="margin:6px 4px 0">+ Exercício extra</button>';
   const acts=actsOf(sel);
-  h+='<div class="card"><div class="row"><h2>Atividades</h2><span class="sp"></span><span class="kt" id="kTot">'+fmt(acts.reduce((s,r)=>s+kOf(r),0))+' kcal</span></div>';
+  h+='<div class="card"><div class="row"><h2>Atividades</h2><span class="sp"></span><span class="kt" id="kTot">'+fmt(acts.reduce((s,r)=>s+kOf(r),0))+' kcal</span></div><p class="mut sm" id="kDay" style="margin:4px 0 0">'+dayLine()+'</p>';
   if(P&&P.c)h+='<p class="mut sm" style="margin:4px 0 0">Cardio sugerido: '+esc(P.c.t)+(P.c.min?' · '+esc(P.c.min)+' min':'')+'</p>';
   if(!cfg.peso)h+='<div class="row" style="margin-top:10px"><label for="peso" class="sm sp">Seu peso (kg), para calcular as calorias</label><input class="inp" id="peso" inputmode="decimal" style="width:90px" placeholder="80"></div>';
   if(acts.length){h+='<div class="acts"><span class="h">Atividade</span><span class="h">min</span><span class="h">kcal</span><span></span>';
@@ -393,7 +396,7 @@ function summaryText(){const d=parse(sel),st=exStats(sel),acts=actsOf(sel).filte
   t+='Total: '+actsOf(sel).reduce((s,r)=>s+kOf(r),0)+' kcal\n';
   if(st.list.length){t+='\nExercícios ('+st.series+' séries, '+st.reps+' repetições):\n';for(const x of st.list)t+='- '+x.n+': '+x.s+' séries'+(x.raw?' ('+x.raw+')':'')+(x.mx?', até '+String(x.mx).replace('.',',')+' kg':'')+'\n'}
   return t}
-function refreshKcal(){document.querySelectorAll('[data-aa="kcal"]').forEach(el=>{const r=actsOf(sel)[+el.dataset.j];if(r)el.placeholder=autoK(r)});const t=$('#kTot');if(t)t.textContent=fmt(actsOf(sel).reduce((s,r)=>s+kOf(r),0))+' kcal';const s=$('#sum');if(s)s.outerHTML=summaryHTML()}
+function refreshKcal(){document.querySelectorAll('[data-aa="kcal"]').forEach(el=>{const r=actsOf(sel)[+el.dataset.j];if(r)el.placeholder=autoK(r)});const t=$('#kTot');if(t)t.textContent=fmt(actsOf(sel).reduce((s,r)=>s+kOf(r),0))+' kcal';const kd=$('#kDay');if(kd)kd.innerHTML=dayLine();const s=$('#sum');if(s)s.outerHTML=summaryHTML()}
 
 function renderHist(){
   const p=proj();let h='<div class="card"><div class="row"><h2>'+p.weeks+' semanas</h2><span class="sp"></span><span class="mut sm">'+p.s.getDate()+' '+MES[p.s.getMonth()]+' – '+p.e.getDate()+' '+MES[p.e.getMonth()]+'</span></div><div class="cal">';
@@ -437,12 +440,21 @@ function renderMetas(){
     +'<div class="fr"><label for="cEnd">Fim (meta)</label><input type="date" id="cEnd" value="'+esc(cfg.end)+'"></div>'
     +'<div class="fr"><label for="cWeek">Treinos por semana</label><input type="number" inputmode="numeric" min="1" max="7" id="cWeek" value="'+esc(cfg.perWeek)+'"></div>'
     +'<div class="fr"><label for="cGoal">Cardio por semana (min)</label><input type="number" inputmode="numeric" min="0" step="5" id="cGoal" value="'+esc(cfg.goal)+'"></div>'
-    +'<div class="fr"><label for="cPeso">Seu peso (kg)</label><input inputmode="decimal" id="cPeso" value="'+esc(cfg.peso)+'" placeholder="80"></div></div><p class="hmsg" id="hmsg"></p>';
+    +'</div><p class="hmsg" id="hmsg"></p>';
+  h+='<p class="lbl">Seu corpo</p><div class="grp">'
+    +'<div class="fr"><label for="cPeso">Peso (kg)</label><input inputmode="decimal" id="cPeso" value="'+esc(cfg.peso)+'" placeholder="80"></div>'
+    +'<div class="fr"><label for="cAlt">Altura (cm)</label><input inputmode="numeric" id="cAlt" value="'+esc(cfg.altura)+'" placeholder="175"></div>'
+    +'<div class="fr"><label for="cIdade">Idade</label><input inputmode="numeric" id="cIdade" value="'+esc(cfg.idade)+'" placeholder="30"></div>'
+    +'<div class="fr"><label for="cSexo">Sexo</label><select id="cSexo" style="width:150px;height:38px;border:0;border-radius:9px;background:var(--fill);padding:0 10px;font-size:16px"><option value=""'+(cfg.sexo?'':' selected')+'>Escolha</option><option value="m"'+(cfg.sexo==='m'?' selected':'')+'>Masculino</option><option value="f"'+(cfg.sexo==='f'?' selected':'')+'>Feminino</option></select></div></div>'
+    +'<div class="card" id="mbmr"></div>';
   h+='<p class="lbl">Agenda</p><div class="grp"><ul class="agl">'+AG.map(a=>'<li><b>'+a[0].replace(':','h')+'</b>'+esc(a[1])+(a[2]?' <span class="mut sm">(seg a sex)</span>':'')+'</li>').join('')+'</ul></div>'
     +'<div class="card"><p class="mut sm" style="margin:0">Assine uma vez e os horários aparecem no seu calendário, com aviso antes de cada refeição e do treino. Quando eu mudar os horários aqui, a agenda se atualiza sozinha.</p><div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn2" style="display:inline-flex;align-items:center;text-decoration:none" href="webcal://'+AG_URL+'">Assinar no iPhone</a><button class="btn2" data-act="agcopy">Copiar link (Google Agenda)</button></div></div>';
   h+='<p class="lbl">Backup</p><div class="card"><p class="mut sm" style="margin:0">Os dados ficam só neste iPhone. Exporte um backup de vez em quando e salve no Arquivos ou no iCloud.</p><p class="sm" id="bkInfo" style="margin:8px 0 0"></p><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn2" data-act="exp">Exportar</button><label class="btn2" for="impF" style="display:inline-flex;align-items:center;cursor:pointer">Importar<input type="file" id="impF" class="vh" accept=".json,application/json"></label></div><div class="sm" id="bkMsg" style="margin-top:8px"></div></div>';
   $('#view').innerHTML=h;renderMetasStats();bkInfo()}
-function renderMetasStats(){const p=proj(),hero=$('#mhero'),kp=$('#mkp');if(!hero)return;
+function renderBmr(){const el=$('#mbmr');if(!el)return;const b=bmr();
+  el.innerHTML=b?'<div class="row"><h2>Metabolismo basal</h2><span class="sp"></span><span class="kt">'+fmt(b)+' kcal/dia</span></div><p class="mut sm" style="margin:6px 0 0">Sem treino, o seu gasto fica em torno de <b>'+fmt(b*1.2)+' kcal/dia</b>. Nos dias de treino, o app soma o gasto das atividades. Calculado pela fórmula de Mifflin-St Jeor: é uma estimativa; a nutricionista pode ter números mais precisos.</p>'
+    :'<p class="mut sm" style="margin:0">Preencha peso, altura, idade e sexo para o app calcular o seu metabolismo basal, deixar o gasto dos treinos mais preciso e mostrar o gasto do dia inteiro.</p>'}
+function renderMetasStats(){renderBmr();const p=proj(),hero=$('#mhero'),kp=$('#mkp');if(!hero)return;
   let n,u;if(p.fromStart<0){n=-p.fromStart;u='dias para começar'}else if(p.left<0){n='Fim';u='Projeto concluído. Compare as cargas da semana 1 com as da última.'}else{n=p.left;u=(p.left===1?'dia':'dias')+' para terminar · fim em '+p.e.getDate()+' de '+MESL[p.e.getMonth()]}
   const prog=Math.min(1,Math.max(0,(p.fromStart+1)/p.total));
   hero.innerHTML='<div class="n">'+esc(n)+(typeof n==='number'?'<small>'+(n===1?'dia':'dias')+'</small>':'')+'</div><div class="u">'+esc(typeof n==='number'?u.replace(/^dias? /,''):u)+'</div><div class="bar"><i style="width:'+(prog*100)+'%"></i></div>';
@@ -470,6 +482,8 @@ document.addEventListener('input',e=>{
     if(n<1){$('#hmsg').textContent='O fim precisa ser no mesmo dia ou depois do início.';return}
     if(n>140){$('#hmsg').textContent='O projeto pode ter no máximo 20 semanas.';return}
     $('#hmsg').textContent='';cfg.start=s;cfg.end=f;save();renderMetasStats();renderHeader();return}
+  if(el.id==='cAlt'||el.id==='cIdade'){const v=el.value.trim(),n=num(v);const ok=v===''||(el.id==='cAlt'?n>=100&&n<=250:n>=12&&n<=100);if(ok){cfg[el.id==='cAlt'?'altura':'idade']=v;save();renderMetasStats()}return}
+  if(el.id==='cSexo'){cfg.sexo=el.value;save();renderMetasStats();return}
   if(el.id==='cWeek'){const n=parseInt(el.value);if(n>=1&&n<=7){cfg.perWeek=n;save();renderMetasStats()}return}
   if(el.id==='cGoal'){cfg.goal=Math.max(0,+el.value||0);save();renderMetasStats();return}
 });
@@ -510,7 +524,7 @@ document.addEventListener('click',e=>{
   else if(act==='exp')exportData();
   else if(act==='impNo'){pending=null;$('#bkMsg').textContent='Importação cancelada.'}
   else if(act==='impOk'&&pending){const d=pending;pending=null;const c=d.cfg||{};
-    cfg={start:okKey(c.start)?c.start:cfg.start,end:okKey(c.end)?c.end:cfg.end,goal:+c.goal>=0?+c.goal:cfg.goal,peso:num(c.peso)>0?String(c.peso):cfg.peso,perWeek:num(c.perWeek)>0?Math.min(7,num(c.perWeek)):cfg.perWeek};
+    cfg={start:okKey(c.start)?c.start:cfg.start,end:okKey(c.end)?c.end:cfg.end,goal:+c.goal>=0?+c.goal:cfg.goal,peso:num(c.peso)>0?String(c.peso):cfg.peso,perWeek:num(c.perWeek)>0?Math.min(7,num(c.perWeek)):cfg.perWeek,altura:num(c.altura)>0?String(c.altura):cfg.altura,idade:num(c.idade)>0?String(c.idade):cfg.idade,sexo:c.sexo==='m'||c.sexo==='f'?c.sexo:cfg.sexo};
     logs={};for(const[k,v]of Object.entries(d.logs||{}))if(okKey(k))logs[k]=norm(v);
     plan=cleanPlan(d.plan);editW=null;saveLocal();render();toast('Backup importado')}
 });
