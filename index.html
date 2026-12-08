@@ -50,6 +50,27 @@ button{cursor:pointer}
 </header>
 
 <style>
+.chat{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.msg{max-width:88%;padding:10px 14px;border-radius:18px;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.msg.u{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:6px}
+.msg.a{align-self:flex-start;background:var(--card);border-bottom-left-radius:6px}
+.msg.a p{margin:0 0 8px}.msg.a p:last-child{margin:0}
+.msg.a ul{margin:4px 0 8px;padding-left:18px}
+.msg sup{font-size:11px;color:var(--acc);font-weight:700;margin-left:1px}
+.src{margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--line);font-size:13px;list-style:none}
+.src li{margin:4px 0;display:flex;gap:6px}.src li>span{flex:none;min-width:16px}.src li>div{flex:1}
+.src a{color:var(--acc);text-decoration:none}
+.src span{color:var(--mut)}
+.msg.err{background:color-mix(in srgb,var(--cta) 14%,var(--card))}
+.typing{align-self:flex-start;color:var(--mut);font-size:14px;padding:6px 4px}
+.ask{position:fixed;left:0;right:0;bottom:calc(61px + env(safe-area-inset-bottom));z-index:6;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.ask .in{max-width:640px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
+.ask textarea{flex:1;min-height:44px;max-height:140px;border:0;border-radius:22px;background:var(--card);padding:11px 16px;font-size:16px;resize:none}
+.ask button{width:44px;height:44px;border-radius:22px;border:0;background:var(--acc);color:#fff;font-size:20px;font-weight:700}
+.ask button:disabled{opacity:.4}
+.sugg{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.sugg button{text-align:left;border:0;border-radius:14px;background:var(--card);padding:12px 14px;font-size:15px}
+main.withask{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 main{max-width:640px;margin:0 auto;padding:4px max(16px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .card{background:var(--card);border-radius:16px;padding:14px 16px;margin-top:14px}
 .card h2{margin:0;font-size:17px;font-weight:600}
@@ -165,10 +186,11 @@ textarea.inp{height:auto;min-height:90px;padding:10px;resize:vertical;font-size:
 </style>
 
 <main id="view" aria-live="polite"></main>
+<div class="ask" id="ask" hidden><div class="in"><textarea id="q" rows="1" placeholder="Pergunte sobre treino, dieta, sono…" aria-label="Sua pergunta"></textarea><button id="qsend" data-act="send" aria-label="Enviar">↑</button></div></div>
 
 <style>
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
-.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .tabs button{border:0;background:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;min-height:48px;padding:4px 0}
 .tabs button.on{color:var(--acc)}
 .tabs svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -178,6 +200,7 @@ textarea.inp{height:auto;min-height:90px;padding:10px;resize:vertical;font-size:
     <button data-tab="hoje" class="on"><svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Treino</button>
     <button data-tab="hist"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Histórico</button>
     <button data-tab="treinos"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Treinos</button>
+    <button data-tab="ia"><svg viewBox="0 0 24 24"><path d="M4.5 6.5a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H11l-4.5 4v-4a2 2 0 0 1-2-2z"/><path d="M9 9.5h6M9 12.5h4"/></svg>Pergunte</button>
     <button data-tab="metas"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg>Metas</button>
   </div>
 </nav>
@@ -329,8 +352,8 @@ function renderHeader(){
     $('#ttl').textContent=sel===today?'Hoje':sel===y?'Ontem':cap(DOW[d.getDay()])+', '+d.getDate()+' '+MES[d.getMonth()];
     const p=proj();
     $('#sub').textContent=(sel===today?cap(DOW[d.getDay()])+', '+d.getDate()+' de '+MESL[d.getMonth()]:'Toque para escolher outra data')+(p.left>=0&&p.fromStart>=0?' · faltam '+p.left+' dias':'');
-  }else{$('#ttl').textContent={hist:'Histórico',treinos:editW?'Editar treino':'Treinos',metas:'Metas'}[tab];
-    $('#sub').textContent={hist:'Toque em um dia para abrir',treinos:editW?'Vale para todos os dias com este treino':'Seus treinos, prontos para escolher',metas:'Projeto, prazos e backup'}[tab]}
+  }else{$('#ttl').textContent={hist:'Histórico',treinos:editW?'Editar treino':'Treinos',metas:'Metas',ia:'Pergunte'}[tab];
+    $('#sub').textContent={hist:'Toque em um dia para abrir',treinos:editW?'Vale para todos os dias com este treino':'Seus treinos, prontos para escolher',metas:'Projeto, prazos e backup',ia:'Respostas só com fontes científicas'}[tab]}
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
 }
 
@@ -449,7 +472,71 @@ function renderMetasStats(){const p=proj(),hero=$('#mhero'),kp=$('#mkp');if(!her
   const g=+cfg.goal||0;
   kp.innerHTML='<div class="card"><b>'+(p.wk||'–')+' de '+p.weeks+'</b><span>semana</span></div><div class="card"><b>'+p.done+' de '+p.planned+'</b><span>treinos concluídos</span></div><div class="card"><b>'+fmt(p.cm)+(g?' / '+g:'')+'</b><span>min de cardio na semana</span><div class="bar c" style="margin-top:8px"><i style="width:'+(g?Math.min(p.cm/g,1)*100:0)+'%"></i></div></div><div class="card"><b>'+fmt(p.kw)+'</b><span>kcal em treinos na semana</span></div>'}
 
-function render(){renderHeader();({hoje:renderHoje,hist:renderHist,treinos:renderTreinos,metas:renderMetas})[tab]()}
+function render(){renderHeader();const ia=tab==='ia';$('#ask').hidden=!(ia&&aiKey());$('#view').classList.toggle('withask',ia&&!!aiKey());({hoje:renderHoje,hist:renderHist,treinos:renderTreinos,metas:renderMetas,ia:renderIA})[tab]()}
+const AI_MODEL='claude-sonnet-5-5';
+const AI_DOMAINS=['pubmed.ncbi.nlm.nih.gov','pmc.ncbi.nlm.nih.gov','ncbi.nlm.nih.gov','ods.od.nih.gov','nih.gov','cochranelibrary.com','who.int','cdc.gov','nejm.org','thelancet.com','bmj.com','jamanetwork.com','nature.com','sciencedirect.com','link.springer.com','onlinelibrary.wiley.com','academic.oup.com','journals.lww.com','journals.physiology.org','tandfonline.com','biomedcentral.com','jissn.biomedcentral.com','acsm.org','annualreviews.org','efsa.europa.eu','scielo.br','gov.br'];
+const AI_SUGG=['Quanta proteína por dia preciso para não perder músculo em déficit?','Fazer cardio logo depois da musculação atrapalha o ganho de força?','Quanto de sono eu preciso para recuperar e perder gordura?','Creatina vale a pena durante o déficit calórico?'];
+let chat=[],aiBusy=false;
+try{chat=JSON.parse(localStorage.getItem('treino5.chat')||'[]');if(!Array.isArray(chat))chat=[]}catch(_){chat=[]}
+function saveChat(){try{localStorage.setItem('treino5.chat',JSON.stringify(chat.slice(-40)))}catch(_){}}
+function aiKey(){try{return localStorage.getItem('treino5.ak')||''}catch(_){return''}}
+function aiSystem(){
+  const p=proj();
+  return 'Você é o assistente do Projetinho, um app de treino e dieta. Responda sempre em português do Brasil, de forma curta e prática, para ler no celular (no máximo uns 180 palavras, use listas curtas quando ajudar).\n\n'
+  +'FONTES: responda SOMENTE com base no que a ferramenta de busca trouxer. Ela só acessa fontes científicas e institucionais confiáveis (PubMed/PMC, Cochrane, revistas revisadas por pares, OMS, NIH, ACSM, ISSN, Ministério da Saúde). Prefira meta-análises, revisões sistemáticas, ensaios clínicos e posicionamentos oficiais (ISSN, ACSM, OMS). Diga o nível da evidência em poucas palavras (ex.: "meta-análise de 2023", "evidência limitada"). Se a busca não achar evidência sólida, diga isso claramente e não invente. Nunca use influenciadores, blogs ou notícias.\n\n'
+  +'TOM: sem terrorismo alimentar. Nenhum alimento é "veneno" ou "proibido"; fale de contexto, quantidade e padrão alimentar. Não recomende dietas extremas, jejuns longos, déficits agressivos, nem suplementos sem evidência. Para doses de suplementos ou mudanças grandes na dieta, lembre que a nutricionista ajusta para o caso dele. Para dor, lesão ou sintomas, oriente procurar médico ou fisioterapeuta. Se a pergunta sugerir sinais de transtorno alimentar ou restrição muito severa, responda com cuidado, sem números de restrição, e incentive buscar ajuda profissional.\n\n'
+  +'CONTEXTO DO USUÁRIO: projeto de '+p.weeks+' semanas em déficit calórico para perder gordura mantendo músculo; musculação cerca de '+(cfg.perWeek||5)+'x por semana (Push, Pull, Pernas, Upper), pernas 1x por semana por causa do joelho; meta de cardio de '+(cfg.goal||170)+' min por semana'+(cfg.peso?'; peso atual '+cfg.peso+' kg':'')+'; dieta acompanhada por nutricionista. Use esse contexto só quando mudar a resposta.';
+}
+function mdLite(t){
+  const lines=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split('\n');let h='',inL=false;
+  for(const l of lines){const m=l.match(/^\s*[-•*]\s+(.*)/);
+    if(m){if(!inL){h+='<ul>';inL=true}h+='<li>'+m[1]+'</li>'}
+    else{if(inL){h+='</ul>';inL=false}if(l.trim())h+='<p>'+l.replace(/^#+\s*/,'')+'</p>'}}
+  if(inL)h+='</ul>';return h}
+function msgHTML(m){
+  if(m.role==='user')return '<div class="msg u">'+esc(m.text).replace(/\n/g,'<br>')+'</div>';
+  if(m.err)return '<div class="msg a err">'+esc(m.text)+'</div>';
+  let h='<div class="msg a">'+mdLite(m.text).replace(/\[\[(\d+)\]\]/g,'<sup>$1</sup>');
+  if(m.src&&m.src.length)h+='<ol class="src">'+m.src.map((s,i)=>{const u=/^https:\/\//.test(s.url)?s.url:'';let d='';try{d=new URL(u).hostname.replace(/^www\./,'')}catch(_){}
+    return '<li><span>'+(i+1)+'.</span><div>'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(s.title||d)+'</a>':esc(s.title))+'<br><span>'+esc(d)+'</span></div></li>'}).join('')+'</ol>';
+  return h+'</div>'}
+function renderIA(){
+  if(!aiKey()){
+    $('#view').innerHTML='<div class="card"><h2>Ligar a IA</h2><p class="mut sm">A IA usa a API do Claude e pesquisa só em fontes científicas e oficiais (PubMed, Cochrane, revistas científicas, OMS, NIH, ACSM, Ministério da Saúde). Blogs, influenciadores e notícias ficam de fora.</p>'
+    +'<p class="sm" style="margin:10px 0 0">Você precisa de uma chave da API, criada em <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--acc)">platform.claude.com</a>. A API é cobrada à parte da assinatura do Claude, por uso: cada pergunta custa poucos centavos de dólar. Defina um limite de gasto no painel.</p>'
+    +'<p class="sm mut" style="margin:10px 0 0">A chave fica guardada só neste iPhone e vai direto para a Anthropic. Não use a chave em aparelhos de outras pessoas.</p>'
+    +'<input class="inp" id="akey" type="password" autocomplete="off" placeholder="sk-ant-..." style="margin-top:12px" aria-label="Chave da API"><button class="cta" data-act="savekey" style="margin-top:12px">Salvar e ligar</button></div>';
+    return}
+  let h='';
+  if(!chat.length)h+='<div class="card"><h2>Pergunte com base em ciência</h2><p class="mut sm" style="margin:6px 0 0">As respostas citam os estudos usados. Não substituem sua nutricionista nem o médico.</p></div><div class="sugg">'+AI_SUGG.map(s=>'<button data-act="sugg">'+esc(s)+'</button>').join('')+'</div>';
+  h+='<div class="chat" id="chat">'+chat.map(msgHTML).join('')+(aiBusy?'<div class="typing">Pesquisando nas fontes científicas…</div>':'')+'</div>';
+  if(chat.length)h+='<div class="row" style="margin-top:14px"><button class="tb" data-act="newchat">Nova conversa</button><span class="sp"></span><button class="tb red" data-act="delkey">'+(armed==='delkey'?'Toque de novo para remover':'Remover chave')+'</button></div>';
+  else h+='<div style="text-align:right;margin-top:10px"><button class="tb red" data-act="delkey">'+(armed==='delkey'?'Toque de novo para remover':'Remover chave')+'</button></div>';
+  $('#view').innerHTML=h;$('#qsend').disabled=aiBusy;
+  if(chat.length)requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight))}
+async function askAI(){
+  const q=($('#q').value||'').trim(),key=aiKey();if(!q||aiBusy||!key)return;
+  $('#q').value='';chat.push({role:'user',text:q});aiBusy=true;saveChat();renderIA();
+  const hist=chat.filter(m=>!m.err&&!m.failed).slice(-8).map(m=>({role:m.role,content:m.text}));
+  while(hist.length&&hist[0].role!=='user')hist.shift();
+  let out;
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:AI_MODEL,max_tokens:1500,system:aiSystem(),messages:hist,tools:[{type:'web_search_20250305',name:'web_search',max_uses:4,allowed_domains:AI_DOMAINS}]})});
+    const j=await r.json().catch(()=>null);
+    if(!r.ok){const m=j&&j.error&&j.error.message||'';
+      out={role:'assistant',err:true,text:r.status===401?'A chave da API não foi aceita. Confira se copiou inteira ou crie outra.':r.status===429?'Muitas perguntas em pouco tempo, ou o limite de gasto foi atingido. Tente de novo em instantes.':/web search/i.test(m)?'A busca na web está desligada na sua conta da API. Ligue em platform.claude.com, nas configurações de privacidade/ferramentas.':/credit|balance|billing/i.test(m)?'Sem créditos na conta da API. Adicione créditos em platform.claude.com.':'Não deu certo ('+r.status+'). Tente de novo.'}}
+    else{
+      const src=[],idx={};let text='';
+      for(const b of (j.content||[])){if(b.type!=='text')continue;let t=b.text||'';
+        const marks=[];for(const c of (b.citations||[])){if(!c.url)continue;if(!(c.url in idx)){src.push({url:c.url,title:c.title||''});idx[c.url]=src.length}if(!marks.includes(idx[c.url]))marks.push(idx[c.url])}
+        text+=t+(marks.length?marks.map(n=>'[['+n+']]').join(''):'')}
+      text=text.trim()||'Não encontrei evidência sólida nas fontes científicas para responder isso.';
+      out={role:'assistant',text,src}}
+  }catch(e){out={role:'assistant',err:true,text:navigator.onLine===false?'Sem internet agora. A IA precisa de conexão.':'Não consegui falar com a IA. Verifique a conexão e tente de novo.'}}
+  if(out.err){const u=chat[chat.length-1];if(u&&u.role==='user')u.failed=true}
+  chat.push(out);aiBusy=false;saveChat();if(tab==='ia')renderIA()}
+
 
 function savePlan(){save()}
 document.addEventListener('input',e=>{
@@ -504,6 +591,11 @@ document.addEventListener('click',e=>{
   else if(act==='delW'&&P){if(armed!=='delW'){armed='delW';renderTreinos();return}armed='';delete plan[editW];editW=null;save();renderHeader();renderTreinos();toast('Treino excluído')}
   else if(act==='agtog'){agOpen=!agOpen;renderHoje()}
   else if(act==='agcopy'){const u='https://'+AG_URL;try{navigator.clipboard.writeText(u).then(()=>toast('Link copiado'),()=>toast(u))}catch(_){toast(u)}}
+  else if(act==='send')askAI();
+  else if(act==='sugg'){$('#q').value=b.textContent;askAI()}
+  else if(act==='savekey'){const v=($('#akey').value||'').trim();if(!/^sk-ant-/.test(v)){toast('A chave começa com sk-ant-');return}try{localStorage.setItem('treino5.ak',v)}catch(_){}render()}
+  else if(act==='delkey'){if(armed!=='delkey'){armed='delkey';renderIA();return}armed='';try{localStorage.removeItem('treino5.ak')}catch(_){}render()}
+  else if(act==='newchat'){chat=[];saveChat();renderIA()}
   else if(act==='exp')exportData();
   else if(act==='impNo'){pending=null;$('#bkMsg').textContent='Importação cancelada.'}
   else if(act==='impOk'&&pending){const d=pending;pending=null;const c=d.cfg||{};
@@ -524,6 +616,7 @@ function exportData(){
   try{if(navigator.canShare&&file instanceof File&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:'Backup do Projetinho'}).then(mark).catch(e=>{if(!e||e.name!=='AbortError')dl()});return}}catch(_){}
   dl()}
 let pending=null;
+document.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();askAI()}});
 document.addEventListener('change',e=>{
   if(e.target.id!=='impF')return;const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
   f.text().then(t=>{let d;try{d=JSON.parse(t)}catch(_){d=null}
