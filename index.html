@@ -145,6 +145,14 @@ textarea.inp{height:auto;min-height:90px;padding:10px;resize:vertical;font-size:
 </style>
 
 <style>
+.ag{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin-top:12px;padding:8px 14px;border:0;border-radius:14px;background:var(--card);text-align:left}
+.ag .tm{font-weight:700;font-size:17px;color:var(--acc);min-width:52px}
+.ag .nm{flex:1;font-size:15px}
+.ag small{display:block;font-size:12px;color:var(--mut)}
+.agl{list-style:none;margin:0;padding:6px 0 2px}
+.agl li{display:flex;gap:12px;padding:7px 16px;font-size:15px}
+.agl li b{min-width:52px;color:var(--acc)}
+.agl li.past{color:var(--mut)}.agl li.past b{color:var(--mut)}
 .ed .ex{background:var(--card);border-radius:16px;padding:12px 14px;margin-top:10px}
 .ed .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .ed .g3 label,.ed .fl{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
@@ -257,6 +265,9 @@ const okKey=k=>/^\d{4}-\d{2}-\d{2}$/.test(k||'');
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
 const fmt=n=>Math.round(n).toLocaleString('pt-BR');
 
+const AG=[['08:00','Café da manhã',0],['12:20','Almoço',0],['15:30','Café da tarde',0],['19:00','Pré-treino',1],['19:10','Treino + cardio',1],['21:00','Janta',0]];
+const AG_URL='gabrieleduardo29.github.io/projetinho/agenda.ics';
+const agToday=d=>{const wd=d.getDay();return AG.filter(a=>!a[2]||(wd>=1&&wd<=5))};
 let cfg={start:'2026-12-07',end:'2027-01-10',goal:170,peso:'',perWeek:5};
 const ACT=[['musc','Musculação',5.0,0],['musc-v','Musculação intensa',6.0,0],['core','Abdominal',3.8,0],['esteira-incl','Esteira inclinada',6.0,1],['bike-mod','Bike moderada',6.8,1],['bike-leve','Bike leve',3.5,1],['eliptico','Elíptico',5.0,1],['caminhada','Caminhada',3.5,1],['caminhada-leve','Caminhada leve',2.8,1],['corrida','Corrida leve',8.0,1],['natacao','Natação',6.0,1],['cardio-outro','Outro cardio',5.0,1],['outro','Outra atividade',4.0,0]];
 const ACTM={};for(const a of ACT)ACTM[a[0]]=a;
@@ -327,6 +338,7 @@ function renderHoje(){
   const L=logs[sel]||norm(null),P=planFor(sel),w=workoutOf(sel);
   let h='<div class="pills" role="list">'+Object.keys(plan).map(id=>'<button class="pill'+(w===id?' on':'')+'" data-act="pick" data-w="'+esc(id)+'">'+esc(plan[id].n||'Sem nome')+'</button>').join('')
     +'<button class="pill'+(w==='rest'?' on':'')+'" data-act="pick" data-w="rest">Descanso</button></div>';
+  h=agendaRow()+h;
   if(!w){h+='<div class="card empty"><b>Qual treino hoje?</b><span class="mut sm">Escolha um acima. Para criar ou mudar treinos, use a aba Treinos.</span></div>';$('#view').innerHTML=h;return}
   if(P){h+='<p class="desc">'+esc(P.s)+(P.knee?' · se o joelho doer (dor, não cansaço), troque ou pule':'')+'</p>'}
   if(w==='rest')h+='<div class="card empty"><b>Dia de descanso</b><span class="mut sm">Durma bem e beba água. Se caminhar, registre abaixo.</span></div>';
@@ -363,6 +375,13 @@ function renderHoje(){
     if(L.done)h+=summaryHTML()}
   $('#view').innerHTML=h;
 }
+let agOpen=false;
+function agendaRow(){if(sel!==key(new Date()))return'';
+  const items=agToday(new Date()),now=new Date(),hm=pad(now.getHours())+':'+pad(now.getMinutes());
+  const nx=items.find(a=>a[0]>=hm);
+  let h='<button class="ag" data-act="agtog" aria-expanded="'+agOpen+'"><span class="tm">'+(nx?nx[0].replace(':00','h').replace(':','h'):'✓')+'</span><span class="nm"><small>'+(nx?'Próximo na agenda':'Agenda de hoje')+'</small>'+(nx?esc(nx[1]):'Tudo feito por hoje')+'</span><span class="chev">'+(agOpen?'⌃':'⌄')+'</span></button>';
+  if(agOpen)h+='<div class="grp" style="margin-top:6px"><ul class="agl">'+items.map(a=>'<li class="'+(a[0]<hm?'past':'')+'"><b>'+a[0].replace(':','h')+'</b>'+esc(a[1])+'</li>').join('')+'</ul></div>';
+  return h}
 function summaryHTML(){const st=exStats(sel),acts=actsOf(sel);let musc=0,card=0;for(const r of acts){if((ACTM[r.a]||[])[3])card+=kOf(r);else musc+=kOf(r)}
   let h='<div class="card sum" id="sum"><h2>Resumo</h2><div class="big">'+fmt(musc+card)+'<small>kcal</small></div><div class="mut sm">Musculação '+fmt(musc)+' · Cardio '+fmt(card)+'</div>';
   h+='<div class="st"><div><b>'+st.list.length+'</b><span>exercícios</span></div><div><b>'+st.series+'</b><span>séries</span></div><div><b>'+st.reps+'</b><span>repetições</span></div><div><b>'+fmt(st.vol)+'</b><span>kg de volume</span></div></div>';
@@ -419,6 +438,8 @@ function renderMetas(){
     +'<div class="fr"><label for="cWeek">Treinos por semana</label><input type="number" inputmode="numeric" min="1" max="7" id="cWeek" value="'+esc(cfg.perWeek)+'"></div>'
     +'<div class="fr"><label for="cGoal">Cardio por semana (min)</label><input type="number" inputmode="numeric" min="0" step="5" id="cGoal" value="'+esc(cfg.goal)+'"></div>'
     +'<div class="fr"><label for="cPeso">Seu peso (kg)</label><input inputmode="decimal" id="cPeso" value="'+esc(cfg.peso)+'" placeholder="80"></div></div><p class="hmsg" id="hmsg"></p>';
+  h+='<p class="lbl">Agenda</p><div class="grp"><ul class="agl">'+AG.map(a=>'<li><b>'+a[0].replace(':','h')+'</b>'+esc(a[1])+(a[2]?' <span class="mut sm">(seg a sex)</span>':'')+'</li>').join('')+'</ul></div>'
+    +'<div class="card"><p class="mut sm" style="margin:0">Assine uma vez e os horários aparecem no seu calendário, com aviso antes de cada refeição e do treino. Quando eu mudar os horários aqui, a agenda se atualiza sozinha.</p><div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn2" style="display:inline-flex;align-items:center;text-decoration:none" href="webcal://'+AG_URL+'">Assinar no iPhone</a><button class="btn2" data-act="agcopy">Copiar link (Google Agenda)</button></div></div>';
   h+='<p class="lbl">Backup</p><div class="card"><p class="mut sm" style="margin:0">Os dados ficam só neste iPhone. Exporte um backup de vez em quando e salve no Arquivos ou no iCloud.</p><p class="sm" id="bkInfo" style="margin:8px 0 0"></p><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn2" data-act="exp">Exportar</button><label class="btn2" for="impF" style="display:inline-flex;align-items:center;cursor:pointer">Importar<input type="file" id="impF" class="vh" accept=".json,application/json"></label></div><div class="sm" id="bkMsg" style="margin-top:8px"></div></div>';
   $('#view').innerHTML=h;renderMetasStats();bkInfo()}
 function renderMetasStats(){const p=proj(),hero=$('#mhero'),kp=$('#mkp');if(!hero)return;
@@ -481,6 +502,8 @@ document.addEventListener('click',e=>{
   else if(act==='delc'&&P){P.c=null;save();renderTreinos()}
   else if(act==='reset'&&P){if(armed!=='reset'){armed='reset';renderTreinos();return}armed='';if(DEF[editW])plan[editW]=clone(DEF[editW]);save();renderTreinos();toast('Treino restaurado')}
   else if(act==='delW'&&P){if(armed!=='delW'){armed='delW';renderTreinos();return}armed='';delete plan[editW];editW=null;save();renderHeader();renderTreinos();toast('Treino excluído')}
+  else if(act==='agtog'){agOpen=!agOpen;renderHoje()}
+  else if(act==='agcopy'){const u='https://'+AG_URL;try{navigator.clipboard.writeText(u).then(()=>toast('Link copiado'),()=>toast(u))}catch(_){toast(u)}}
   else if(act==='exp')exportData();
   else if(act==='impNo'){pending=null;$('#bkMsg').textContent='Importação cancelada.'}
   else if(act==='impOk'&&pending){const d=pending;pending=null;const c=d.cfg||{};
