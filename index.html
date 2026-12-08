@@ -321,7 +321,7 @@ function proj(){
 let tab='hoje',sel=key(new Date()),openEx=undefined,editW=null,armed='',showNote=false;
 let planDirty=false;const timers={};let saveT;
 function saveLocal(){try{localStorage.setItem('treino5',JSON.stringify({cfg,logs,plan}));return true}catch(e){return false}}
-function save(){clearTimeout(saveT);saveT=setTimeout(()=>{if(!saveLocal())toast('Não foi possível salvar neste navegador')},400)}
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{if(!saveLocal())toast('Não foi possível salvar neste navegador');markChanges()},400)}
 function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:9;max-width:90vw;text-align:center';document.body.appendChild(el)}el.textContent=t;el.style.opacity='1';clearTimeout(el._t);el._t=setTimeout(()=>{el.style.opacity='0'},2200)}
 
 function renderHeader(){
@@ -449,6 +449,7 @@ function renderMetas(){
     +'<div class="card" id="mbmr"></div>';
   h+='<p class="lbl">Agenda</p><div class="grp"><ul class="agl">'+AG.map(a=>'<li><b>'+a[0].replace(':','h')+'</b>'+esc(a[1])+(a[2]?' <span class="mut sm">(seg a sex)</span>':'')+'</li>').join('')+'</ul></div>'
     +'<div class="card"><p class="mut sm" style="margin:0">Assine uma vez e os horários aparecem no seu calendário, com aviso antes de cada refeição e do treino. Quando eu mudar os horários aqui, a agenda se atualiza sozinha.</p><div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn2" style="display:inline-flex;align-items:center;text-decoration:none" href="webcal://'+AG_URL+'">Assinar no iPhone</a><button class="btn2" data-act="agcopy">Copiar link (Google Agenda)</button></div></div>';
+  h+=syncCard();
   h+='<p class="lbl">Backup</p><div class="card"><p class="mut sm" style="margin:0">Os dados ficam só neste iPhone. Exporte um backup de vez em quando e salve no Arquivos ou no iCloud.</p><p class="sm" id="bkInfo" style="margin:8px 0 0"></p><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn2" data-act="exp">Exportar</button><label class="btn2" for="impF" style="display:inline-flex;align-items:center;cursor:pointer">Importar<input type="file" id="impF" class="vh" accept=".json,application/json"></label></div><div class="sm" id="bkMsg" style="margin-top:8px"></div></div>';
   $('#view').innerHTML=h;renderMetasStats();bkInfo()}
 function renderBmr(){const el=$('#mbmr');if(!el)return;const b=bmr();
@@ -491,7 +492,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='dJump'){try{e.target.showPicker()}catch(_){}return}
   const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;if(tab!=='treinos')editW=null;armed='';render();window.scrollTo(0,0);return}
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const act=b.dataset.act,j=+b.dataset.j,P=plan[editW];
-  if(!['del','reset','adel','xdel','delW'].includes(act))armed='';
+  if(!['del','reset','adel','xdel','delW','syncoff'].includes(act))armed='';
   if(act==='prev'||act==='next'){sel=key(addD(parse(sel),act==='prev'?-1:1));openEx=undefined;showNote=false;render()}
   else if(act==='go'){sel=b.dataset.k;openEx=undefined;showNote=false;tab='hoje';render();window.scrollTo(0,0)}
   else if(act==='pick'){const L=getLog(sel),nw=b.dataset.w;if(workoutOf(sel)!==nw){L.w=nw;L.b=false;if(L.acts&&!L.acts.some(r=>num(r.min)>0||num(r.kcal)>0))L.acts=null;if(nw==='rest')L.done=false;openEx=undefined;save();render()}}
@@ -521,12 +522,15 @@ document.addEventListener('click',e=>{
   else if(act==='delW'&&P){if(armed!=='delW'){armed='delW';renderTreinos();return}armed='';delete plan[editW];editW=null;save();renderHeader();renderTreinos();toast('Treino excluído')}
   else if(act==='agtog'){agOpen=!agOpen;renderHoje()}
   else if(act==='agcopy'){const u='https://'+AG_URL;try{navigator.clipboard.writeText(u).then(()=>toast('Link copiado'),()=>toast(u))}catch(_){toast(u)}}
+  else if(act==='syncon'){const v=($('#syncIn').value||'').trim();if(v.length<8){toast('Código incompleto');return}try{localStorage.setItem('treino5.sync',v)}catch(_){}renderMetas();pullNow()}
+  else if(act==='syncoff'){if(armed!=='syncoff'){armed='syncoff';renderMetas();return}armed='';try{localStorage.removeItem('treino5.sync')}catch(_){}setSync('off');renderMetas()}
+  else if(act==='syncnow'){pullNow()}
   else if(act==='exp')exportData();
   else if(act==='impNo'){pending=null;$('#bkMsg').textContent='Importação cancelada.'}
   else if(act==='impOk'&&pending){const d=pending;pending=null;const c=d.cfg||{};
     cfg={start:okKey(c.start)?c.start:cfg.start,end:okKey(c.end)?c.end:cfg.end,goal:+c.goal>=0?+c.goal:cfg.goal,peso:num(c.peso)>0?String(c.peso):cfg.peso,perWeek:num(c.perWeek)>0?Math.min(7,num(c.perWeek)):cfg.perWeek,altura:num(c.altura)>0?String(c.altura):cfg.altura,idade:num(c.idade)>0?String(c.idade):cfg.idade,sexo:c.sexo==='m'||c.sexo==='f'?c.sexo:cfg.sexo};
     logs={};for(const[k,v]of Object.entries(d.logs||{}))if(okKey(k))logs[k]=norm(v);
-    plan=cleanPlan(d.plan);editW=null;saveLocal();render();toast('Backup importado')}
+    plan=cleanPlan(d.plan);editW=null;saveLocal();markChanges();render();toast('Backup importado')}
 });
 
 function bkInfo(){const el=$('#bkInfo');if(!el)return;let d='';try{d=localStorage.getItem('treino5.bk')||''}catch(_){}
@@ -548,11 +552,68 @@ document.addEventListener('change',e=>{
     pending=d;const dt=d.at?new Date(d.at):null;
     $('#bkMsg').innerHTML='Substituir os dados atuais pelos do backup'+(dt&&!isNaN(dt)?' de '+esc(dt.toLocaleDateString('pt-BR')):'')+'? <button class="tb" data-act="impOk">Substituir</button> <button class="tb" data-act="impNo">Cancelar</button>'})});
 
+const SYNC_URL='https://script.google.com/macros/s/AKfycbzBwWnRRFv25HWStZdeLvo4BCYAaoanAndr_vaQspAudKc6T5F6mEULy33oT9o8R4se/exec';
+const syncCode=()=>{try{return localStorage.getItem('treino5.sync')||''}catch(_){return''}};
+let meta={},dirty={},snap={},syncState={st:'off',at:0,msg:''},pushT=null,pulling=false,pushing=false;
+try{meta=JSON.parse(localStorage.getItem('treino5.meta')||'{}')||{};dirty=JSON.parse(localStorage.getItem('treino5.dirty')||'{}')||{}}catch(_){meta={};dirty={}}
+function stateKeys(){const o={cfg:JSON.stringify(cfg),plan:JSON.stringify(plan)};for(const k of Object.keys(logs))if(okKey(k))o['d:'+k]=JSON.stringify(logs[k]);return o}
+snap=stateKeys();
+function saveMeta(){try{localStorage.setItem('treino5.meta',JSON.stringify(meta));localStorage.setItem('treino5.dirty',JSON.stringify(dirty))}catch(_){}}
+function markChanges(){const now=Date.now(),cur=stateKeys();let ch=false;
+  for(const k of Object.keys(cur))if(cur[k]!==snap[k]){meta[k]=Math.max(now,(meta[k]||0)+1);dirty[k]=1;ch=true}
+  snap=cur;if(ch){saveMeta();schedulePush()}}
+function schedulePush(){if(!syncCode()||!SYNC_URL.startsWith('https://'))return;clearTimeout(pushT);pushT=setTimeout(pushNow,1200)}
+async function pushNow(){
+  if(pushing||!syncCode())return;const keys=Object.keys(dirty);if(!keys.length)return;
+  pushing=true;const cur=stateKeys();
+  const items=keys.filter(k=>k in cur).map(k=>({k,v:cur[k],t:meta[k]||Date.now()}));
+  try{const r=await fetch(SYNC_URL,{method:'POST',headers:{'content-type':'text/plain;charset=utf-8'},body:JSON.stringify({token:syncCode(),items})});
+    const j=await r.json();
+    if(j&&j.ok){for(const it of items)if(meta[it.k]===it.t)delete dirty[it.k];saveMeta();setSync('ok')}
+    else setSync(j&&j.err==='auth'?'auth':'err')}
+  catch(_){setSync('offline')}
+  pushing=false;if(Object.keys(dirty).some(k=>!items.find(i=>i.k===k)))schedulePush()}
+function applyRemote(k,v){let o;try{o=JSON.parse(v)}catch(_){return false}
+  if(k==='cfg'){const c=o||{};cfg={start:okKey(c.start)?c.start:cfg.start,end:okKey(c.end)?c.end:cfg.end,goal:+c.goal>=0?+c.goal:cfg.goal,peso:num(c.peso)>0?String(c.peso):'',perWeek:num(c.perWeek)>0?Math.min(7,num(c.perWeek)):cfg.perWeek,altura:num(c.altura)>0?String(c.altura):'',idade:num(c.idade)>0?String(c.idade):'',sexo:c.sexo==='m'||c.sexo==='f'?c.sexo:''};return true}
+  if(k==='plan'){plan=cleanPlan(o);return true}
+  if(k.startsWith('d:')&&okKey(k.slice(2))){logs[k.slice(2)]=norm(o);return true}
+  return false}
+async function pullNow(quiet){
+  const code=syncCode();if(pulling||!code||!SYNC_URL.startsWith('https://'))return;pulling=true;if(!quiet)setSync('busy');
+  try{const r=await fetch(SYNC_URL+'?token='+encodeURIComponent(code)+'&_='+Date.now());const j=await r.json();
+    if(!j||!j.ok){setSync(j&&j.err==='auth'?'auth':'err');pulling=false;return}
+    let changed=false;const remoteT={};
+    for(const it of (j.items||[])){remoteT[it.k]=it.t;if((it.t||0)>(meta[it.k]||0)&&!dirty[it.k]){if(applyRemote(it.k,it.v)){meta[it.k]=it.t;changed=true}}}
+    const cur=stateKeys();snap=cur;
+    for(const k of Object.keys(cur)){const rt=remoteT[k]||0;if((meta[k]||0)>rt||!(k in remoteT)){if(!meta[k])meta[k]=Date.now();dirty[k]=1}}
+    saveMeta();if(changed){saveLocal();const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))render()}
+    setSync('ok');if(Object.keys(dirty).length)pushNow()}
+  catch(_){setSync('offline')}
+  pulling=false}
+function setSync(st){syncState={st,at:Date.now()};const el=$('#syncSt');if(el)el.innerHTML=syncText()}
+function syncText(){const n=Object.keys(dirty).length,s=syncState.st;
+  if(!syncCode())return 'Desligada. Os dados ficam só neste aparelho.';
+  if(s==='auth')return '<span style="color:var(--cta)">Código incorreto.</span> Confira e digite de novo.';
+  if(s==='offline')return 'Sem conexão agora'+(n?' · '+n+' alteração(ões) esperando para enviar':'')+'. Sincroniza sozinho quando a internet voltar.';
+  if(s==='err')return '<span style="color:var(--cta)">Não foi possível sincronizar.</span> Tente de novo em instantes.';
+  if(s==='busy')return 'Sincronizando…';
+  if(s==='ok')return '✓ Sincronizado às '+new Date(syncState.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(n?' · enviando '+n:'');
+  return 'Ligada. Conectando…'}
+function syncCard(){const on=!!syncCode();
+  return '<p class="lbl">Sincronizar entre aparelhos</p><div class="card"><p class="sm" id="syncSt" style="margin:0">'+syncText()+'</p>'
+    +(on?'<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn2" data-act="syncnow">Sincronizar agora</button><span class="sp"></span><button class="tb red" data-act="syncoff">'+(armed==='syncoff'?'Confirmar':'Desligar neste aparelho')+'</button></div>'
+      :'<p class="mut sm" style="margin:8px 0 0">Digite o código de sincronização para guardar os dados na sua planilha Google e ver o mesmo histórico no celular e no computador.</p><input class="inp" id="syncIn" type="password" autocomplete="off" placeholder="Código" style="margin-top:10px" aria-label="Código de sincronização"><button class="btn2" data-act="syncon" style="margin-top:10px">Ligar</button>')
+    +'</div>'}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullNow(true)});
+setInterval(()=>{if(document.visibilityState==='visible')pullNow(true)},120000);
+window.addEventListener('online',()=>{pullNow(true)});
+
 let lastDay=key(new Date());
 setInterval(()=>{const k=key(new Date());if(k!==lastDay){if(sel===lastDay)sel=k;lastDay=k;render()}},60000);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
+pullNow(true);
 }
 </script>
 </body>
