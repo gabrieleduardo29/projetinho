@@ -62,6 +62,7 @@ button{cursor:pointer}
 .src a{color:var(--acc);text-decoration:none}
 .src span{color:var(--mut)}
 .msg.err{background:color-mix(in srgb,var(--cta) 14%,var(--card))}
+.sep{display:block;width:100%;height:70px;border:0;border-radius:12px;margin-top:6px;background:transparent}
 .typing{align-self:flex-start;color:var(--mut);font-size:14px;padding:6px 4px}
 .ask{position:fixed;left:0;right:0;bottom:calc(61px + env(safe-area-inset-bottom));z-index:6;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .ask .in{max-width:640px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
@@ -473,17 +474,21 @@ function renderMetasStats(){const p=proj(),hero=$('#mhero'),kp=$('#mkp');if(!her
   kp.innerHTML='<div class="card"><b>'+(p.wk||'–')+' de '+p.weeks+'</b><span>semana</span></div><div class="card"><b>'+p.done+' de '+p.planned+'</b><span>treinos concluídos</span></div><div class="card"><b>'+fmt(p.cm)+(g?' / '+g:'')+'</b><span>min de cardio na semana</span><div class="bar c" style="margin-top:8px"><i style="width:'+(g?Math.min(p.cm/g,1)*100:0)+'%"></i></div></div><div class="card"><b>'+fmt(p.kw)+'</b><span>kcal em treinos na semana</span></div>'}
 
 function render(){renderHeader();const ia=tab==='ia';$('#ask').hidden=!(ia&&aiKey());$('#view').classList.toggle('withask',ia&&!!aiKey());({hoje:renderHoje,hist:renderHist,treinos:renderTreinos,metas:renderMetas,ia:renderIA})[tab]()}
-const AI_MODEL='claude-sonnet-5-5';
+const AI_MODEL='claude-sonnet-5-5',GM_MODEL_DEF='gemini-3.5-flash';
 const AI_DOMAINS=['pubmed.ncbi.nlm.nih.gov','pmc.ncbi.nlm.nih.gov','ncbi.nlm.nih.gov','ods.od.nih.gov','nih.gov','cochranelibrary.com','who.int','cdc.gov','nejm.org','thelancet.com','bmj.com','jamanetwork.com','nature.com','sciencedirect.com','link.springer.com','onlinelibrary.wiley.com','academic.oup.com','journals.lww.com','journals.physiology.org','tandfonline.com','biomedcentral.com','jissn.biomedcentral.com','acsm.org','annualreviews.org','efsa.europa.eu','scielo.br','gov.br'];
 const AI_SUGG=['Quanta proteína por dia preciso para não perder músculo em déficit?','Fazer cardio logo depois da musculação atrapalha o ganho de força?','Quanto de sono eu preciso para recuperar e perder gordura?','Creatina vale a pena durante o déficit calórico?'];
-let chat=[],aiBusy=false;
+let chat=[],aiBusy=false,setupProv='';
 try{chat=JSON.parse(localStorage.getItem('treino5.chat')||'[]');if(!Array.isArray(chat))chat=[]}catch(_){chat=[]}
 function saveChat(){try{localStorage.setItem('treino5.chat',JSON.stringify(chat.slice(-40)))}catch(_){}}
-function aiKey(){try{return localStorage.getItem('treino5.ak')||''}catch(_){return''}}
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(_){return''}};
+function aiProv(){return ls('treino5.ap')||(ls('treino5.ak')?'claude':'')}
+function aiKey(){const p=aiProv();return p==='gemini'?ls('treino5.gk'):p==='claude'?ls('treino5.ak'):''}
+const gmModel=()=>ls('treino5.gm')||GM_MODEL_DEF;
+const okDomain=h=>{h=String(h||'').toLowerCase().replace(/^www\./,'').trim();return AI_DOMAINS.some(d=>h===d||h.endsWith('.'+d))};
 function aiSystem(){
   const p=proj();
   return 'Você é o assistente do Projetinho, um app de treino e dieta. Responda sempre em português do Brasil, de forma curta e prática, para ler no celular (no máximo uns 180 palavras, use listas curtas quando ajudar).\n\n'
-  +'FONTES: responda SOMENTE com base no que a ferramenta de busca trouxer. Ela só acessa fontes científicas e institucionais confiáveis (PubMed/PMC, Cochrane, revistas revisadas por pares, OMS, NIH, ACSM, ISSN, Ministério da Saúde). Prefira meta-análises, revisões sistemáticas, ensaios clínicos e posicionamentos oficiais (ISSN, ACSM, OMS). Diga o nível da evidência em poucas palavras (ex.: "meta-análise de 2023", "evidência limitada"). Se a busca não achar evidência sólida, diga isso claramente e não invente. Nunca use influenciadores, blogs ou notícias.\n\n'
+  +'FONTES: responda SOMENTE com base em fontes científicas e institucionais confiáveis: '+AI_DOMAINS.join(', ')+'. Nas buscas, procure por meta-análises, revisões sistemáticas, ensaios clínicos e posicionamentos oficiais (ISSN, ACSM, OMS), por exemplo incluindo termos como "meta-analysis", "systematic review" ou "position stand". Nunca use influenciadores, blogs, sites de academia, lojas de suplemento, revistas de variedades ou notícias. Diga o nível da evidência em poucas palavras (ex.: "meta-análise de 2023", "evidência limitada"). Se não houver evidência sólida nessas fontes, diga isso claramente e não invente.\n\n'
   +'TOM: sem terrorismo alimentar. Nenhum alimento é "veneno" ou "proibido"; fale de contexto, quantidade e padrão alimentar. Não recomende dietas extremas, jejuns longos, déficits agressivos, nem suplementos sem evidência. Para doses de suplementos ou mudanças grandes na dieta, lembre que a nutricionista ajusta para o caso dele. Para dor, lesão ou sintomas, oriente procurar médico ou fisioterapeuta. Se a pergunta sugerir sinais de transtorno alimentar ou restrição muito severa, responda com cuidado, sem números de restrição, e incentive buscar ajuda profissional.\n\n'
   +'CONTEXTO DO USUÁRIO: projeto de '+p.weeks+' semanas em déficit calórico para perder gordura mantendo músculo; musculação cerca de '+(cfg.perWeek||5)+'x por semana (Push, Pull, Pernas, Upper), pernas 1x por semana por causa do joelho; meta de cardio de '+(cfg.goal||170)+' min por semana'+(cfg.peso?'; peso atual '+cfg.peso+' kg':'')+'; dieta acompanhada por nutricionista. Use esse contexto só quando mudar a resposta.';
 }
@@ -493,47 +498,80 @@ function mdLite(t){
     if(m){if(!inL){h+='<ul>';inL=true}h+='<li>'+m[1]+'</li>'}
     else{if(inL){h+='</ul>';inL=false}if(l.trim())h+='<p>'+l.replace(/^#+\s*/,'')+'</p>'}}
   if(inL)h+='</ul>';return h}
-function msgHTML(m){
+function msgHTML(m,i){
   if(m.role==='user')return '<div class="msg u">'+esc(m.text).replace(/\n/g,'<br>')+'</div>';
   if(m.err)return '<div class="msg a err">'+esc(m.text)+'</div>';
-  let h='<div class="msg a">'+mdLite(m.text).replace(/\[\[(\d+)\]\]/g,'<sup>$1</sup>');
-  if(m.src&&m.src.length)h+='<ol class="src">'+m.src.map((s,i)=>{const u=/^https:\/\//.test(s.url)?s.url:'';let d='';try{d=new URL(u).hostname.replace(/^www\./,'')}catch(_){}
-    return '<li><span>'+(i+1)+'.</span><div>'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(s.title||d)+'</a>':esc(s.title))+'<br><span>'+esc(d)+'</span></div></li>'}).join('')+'</ol>';
-  return h+'</div>'}
+  let h='<div class="msg a">'+mdLite(m.text).replace(/(?:\[\[\d+\]\])+/g,m=>'<sup>'+m.match(/\d+/g).join(',')+'</sup>');
+  if(m.src&&m.src.length)h+='<ol class="src">'+m.src.map((s,k)=>{const u=/^https:\/\//.test(s.url)?s.url:'';let d=s.dom||'';if(!d){try{d=new URL(u).hostname.replace(/^www\./,'')}catch(_){}}
+    return '<li><span>'+(k+1)+'.</span><div>'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(s.title||d)+'</a>':esc(s.title||d))+'<br><span>'+esc(d)+'</span></div></li>'}).join('')+'</ol>';
+  if(m.dropped)h+='<p class="mut sm" style="margin:8px 0 0">'+m.dropped+(m.dropped===1?' fonte fora da lista científica foi descartada.':' fontes fora da lista científica foram descartadas.')+'</p>';
+  if(m.via)h+='<p class="mut" style="font-size:12px;margin:6px 0 0">'+esc(m.via)+'</p>';
+  h+='</div>';
+  if(m.sep)h+='<iframe class="sep" sandbox="allow-popups allow-popups-to-escape-sandbox" data-i="'+i+'" title="Sugestões da Pesquisa Google"></iframe>';
+  return h}
+function setupHTML(){
+  const p=setupProv||aiProv()||'gemini';
+  let h='<div class="card"><h2>Ligar a IA</h2><p class="mut sm">Escolha qual IA usar. A chave fica guardada só neste iPhone e vai direto para o serviço escolhido.</p>'
+    +'<div class="pills" style="margin:10px 0 0;padding:0"><button class="pill'+(p==='gemini'?' on':'')+'" data-act="prov" data-p="gemini" style="background:'+(p==='gemini'?'':'var(--fill)')+'">Gemini (Google)</button><button class="pill'+(p==='claude'?' on':'')+'" data-act="prov" data-p="claude" style="background:'+(p==='claude'?'':'var(--fill)')+'">Claude</button></div>';
+  if(p==='gemini')h+='<p class="sm" style="margin:12px 0 0">Crie uma chave grátis no <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc)">Google AI Studio</a> com a sua conta Google. Ela começa com <b>AIza</b>. A conta tem uma cota gratuita; a busca no Google pode ser cobrada se passar dela ou exigir faturamento ativado.</p>'
+    +'<p class="sm mut" style="margin:8px 0 0">O Gemini pesquisa no Google inteiro, sem filtro por site. Por isso o app descarta as fontes fora da lista científica e tira da resposta os trechos que só se apoiavam nelas.</p>';
+  else h+='<p class="sm" style="margin:12px 0 0">Crie uma chave em <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--acc)">platform.claude.com</a>. Ela começa com <b>sk-ant-</b>. É cobrada à parte da assinatura, por uso; defina um limite de gasto.</p>'
+    +'<p class="sm mut" style="margin:8px 0 0">O Claude pesquisa só nos sites da lista científica: o bloqueio é feito na própria busca.</p>';
+  h+='<input class="inp" id="akey" type="password" autocomplete="off" placeholder="'+(p==='gemini'?'AIza...':'sk-ant-...')+'" style="margin-top:12px" aria-label="Chave da API"><button class="cta" data-act="savekey" data-p="'+p+'" style="margin-top:12px">Salvar e ligar</button></div>';
+  if(aiKey())h+='<button class="tb" data-act="cancelsetup" style="margin-top:8px">Cancelar</button>';
+  return h}
 function renderIA(){
-  if(!aiKey()){
-    $('#view').innerHTML='<div class="card"><h2>Ligar a IA</h2><p class="mut sm">A IA usa a API do Claude e pesquisa só em fontes científicas e oficiais (PubMed, Cochrane, revistas científicas, OMS, NIH, ACSM, Ministério da Saúde). Blogs, influenciadores e notícias ficam de fora.</p>'
-    +'<p class="sm" style="margin:10px 0 0">Você precisa de uma chave da API, criada em <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--acc)">platform.claude.com</a>. A API é cobrada à parte da assinatura do Claude, por uso: cada pergunta custa poucos centavos de dólar. Defina um limite de gasto no painel.</p>'
-    +'<p class="sm mut" style="margin:10px 0 0">A chave fica guardada só neste iPhone e vai direto para a Anthropic. Não use a chave em aparelhos de outras pessoas.</p>'
-    +'<input class="inp" id="akey" type="password" autocomplete="off" placeholder="sk-ant-..." style="margin-top:12px" aria-label="Chave da API"><button class="cta" data-act="savekey" style="margin-top:12px">Salvar e ligar</button></div>';
-    return}
-  let h='';
+  if(!aiKey()||setupProv){$('#ask').hidden=true;$('#view').classList.remove('withask');$('#view').innerHTML=setupHTML();return}
+  $('#ask').hidden=false;$('#view').classList.add('withask');
+  const prov=aiProv();let h='';
   if(!chat.length)h+='<div class="card"><h2>Pergunte com base em ciência</h2><p class="mut sm" style="margin:6px 0 0">As respostas citam os estudos usados. Não substituem sua nutricionista nem o médico.</p></div><div class="sugg">'+AI_SUGG.map(s=>'<button data-act="sugg">'+esc(s)+'</button>').join('')+'</div>';
   h+='<div class="chat" id="chat">'+chat.map(msgHTML).join('')+(aiBusy?'<div class="typing">Pesquisando nas fontes científicas…</div>':'')+'</div>';
-  if(chat.length)h+='<div class="row" style="margin-top:14px"><button class="tb" data-act="newchat">Nova conversa</button><span class="sp"></span><button class="tb red" data-act="delkey">'+(armed==='delkey'?'Toque de novo para remover':'Remover chave')+'</button></div>';
-  else h+='<div style="text-align:right;margin-top:10px"><button class="tb red" data-act="delkey">'+(armed==='delkey'?'Toque de novo para remover':'Remover chave')+'</button></div>';
+  h+='<div class="row" style="margin-top:14px;flex-wrap:wrap">'+(chat.length?'<button class="tb" data-act="newchat">Nova conversa</button>':'')+'<span class="sp"></span><span class="mut sm">'+(prov==='gemini'?'Gemini':'Claude')+'</span><button class="tb" data-act="prov" data-p="'+(prov==='gemini'?'claude':'gemini')+'">Trocar</button><button class="tb red" data-act="delkey">'+(armed==='delkey'?'Confirmar':'Remover chave')+'</button></div>';
   $('#view').innerHTML=h;$('#qsend').disabled=aiBusy;
+  document.querySelectorAll('iframe.sep').forEach(f=>{const m=chat[+f.dataset.i];if(m&&m.sep)f.srcdoc=m.sep});
   if(chat.length)requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight))}
+async function callClaude(key,hist){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:AI_MODEL,max_tokens:1500,system:aiSystem(),messages:hist,tools:[{type:'web_search_20250305',name:'web_search',max_uses:4,allowed_domains:AI_DOMAINS}]})});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok){const m=j&&j.error&&j.error.message||'';
+    return{err:r.status===401?'A chave do Claude não foi aceita. Confira se copiou inteira ou crie outra.':r.status===429?'Muitas perguntas em pouco tempo, ou o limite de gasto foi atingido. Tente de novo em instantes.':/web search/i.test(m)?'A busca na web está desligada na sua conta do Claude. Ligue em platform.claude.com.':/credit|balance|billing/i.test(m)?'Sem créditos na conta do Claude. Adicione em platform.claude.com.':'Não deu certo ('+r.status+'). Tente de novo.'}}
+  const src=[],idx={};let text='';
+  for(const b of (j.content||[])){if(b.type!=='text')continue;
+    const marks=[];for(const c of (b.citations||[])){if(!c.url)continue;if(!(c.url in idx)){src.push({url:c.url,title:c.title||''});idx[c.url]=src.length}if(!marks.includes(idx[c.url]))marks.push(idx[c.url])}
+    text+=(b.text||'')+marks.map(n=>'[['+n+']]').join('')}
+  return{text:text.trim(),src,via:'Claude · busca restrita às fontes científicas'}}
+async function callGemini(key,hist){
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(gmModel())+':generateContent',{method:'POST',headers:{'x-goog-api-key':key,'content-type':'application/json'},
+    body:JSON.stringify({systemInstruction:{parts:[{text:aiSystem()}]},contents:hist.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),tools:[{google_search:{}}]})});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok){const m=(j&&j.error&&j.error.message)||'',st=(j&&j.error&&j.error.status)||'';
+    return{err:r.status===400&&/API key/i.test(m)||r.status===403&&/key/i.test(m)?'A chave do Gemini não foi aceita. Confira se copiou inteira ou crie outra no AI Studio.':r.status===429||st==='RESOURCE_EXHAUSTED'?'A cota do Gemini acabou por agora (a busca no Google pode precisar de faturamento ativado no AI Studio). Tente mais tarde.':r.status===404?'O modelo do Gemini não foi encontrado. Me avise para eu atualizar o app.':'Não deu certo ('+r.status+'). Tente de novo.'}}
+  const cand=(j.candidates||[])[0]||{},gm=cand.groundingMetadata||{};
+  let text=((cand.content||{}).parts||[]).map(p=>p.text||'').join('');
+  const chunks=gm.groundingChunks||[],sup=gm.groundingSupports||[];
+  const ok=chunks.map(c=>okDomain(c.web&&c.web.title));const dropped=ok.filter(x=>!x).length;
+  if(chunks.length&&!ok.some(Boolean))return{text:'Não encontrei estudos ou fontes oficiais confiáveis para responder isso, só sites fora da lista científica. Tente perguntar de outro jeito, mais específico.',src:[],dropped,via:'Gemini',sep:''};
+  if(!chunks.length)return{text:'Não encontrei fontes científicas para responder isso com segurança. Tente perguntar de outro jeito, mais específico.',src:[],via:'Gemini'};
+  const src=[],map={};
+  const segs=sup.map(s=>({t:(s.segment&&s.segment.text)||'',ix:(s.groundingChunkIndices||[])})).filter(s=>s.t);
+  for(const s of segs){const good=s.ix.filter(i=>ok[i]);
+    if(!good.length){text=text.split(s.t).join('');continue}
+    const marks=good.map(i=>{if(!(i in map)){const c=chunks[i].web;src.push({url:c.uri,title:c.title,dom:c.title});map[i]=src.length}return map[i]});
+    const tag=[...new Set(marks)].map(n=>'[['+n+']]').join('');
+    const pos=text.indexOf(s.t);if(pos>=0)text=text.slice(0,pos+s.t.length)+tag+text.slice(pos+s.t.length)}
+  text=text.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  const sep=gm.searchEntryPoint&&gm.searchEntryPoint.renderedContent||'';
+  return{text:text||'Não encontrei fontes científicas para responder isso com segurança.',src,dropped,via:'Gemini · fontes fora da lista científica descartadas',sep}}
 async function askAI(){
-  const q=($('#q').value||'').trim(),key=aiKey();if(!q||aiBusy||!key)return;
+  const q=($('#q').value||'').trim(),key=aiKey(),prov=aiProv();if(!q||aiBusy||!key)return;
   $('#q').value='';chat.push({role:'user',text:q});aiBusy=true;saveChat();renderIA();
-  const hist=chat.filter(m=>!m.err&&!m.failed).slice(-8).map(m=>({role:m.role,content:m.text}));
+  const hist=chat.filter(m=>!m.err&&!m.failed).slice(-8).map(m=>({role:m.role,content:m.text.replace(/\[\[\d+\]\]/g,'')}));
   while(hist.length&&hist[0].role!=='user')hist.shift();
   let out;
-  try{
-    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:AI_MODEL,max_tokens:1500,system:aiSystem(),messages:hist,tools:[{type:'web_search_20250305',name:'web_search',max_uses:4,allowed_domains:AI_DOMAINS}]})});
-    const j=await r.json().catch(()=>null);
-    if(!r.ok){const m=j&&j.error&&j.error.message||'';
-      out={role:'assistant',err:true,text:r.status===401?'A chave da API não foi aceita. Confira se copiou inteira ou crie outra.':r.status===429?'Muitas perguntas em pouco tempo, ou o limite de gasto foi atingido. Tente de novo em instantes.':/web search/i.test(m)?'A busca na web está desligada na sua conta da API. Ligue em platform.claude.com, nas configurações de privacidade/ferramentas.':/credit|balance|billing/i.test(m)?'Sem créditos na conta da API. Adicione créditos em platform.claude.com.':'Não deu certo ('+r.status+'). Tente de novo.'}}
-    else{
-      const src=[],idx={};let text='';
-      for(const b of (j.content||[])){if(b.type!=='text')continue;let t=b.text||'';
-        const marks=[];for(const c of (b.citations||[])){if(!c.url)continue;if(!(c.url in idx)){src.push({url:c.url,title:c.title||''});idx[c.url]=src.length}if(!marks.includes(idx[c.url]))marks.push(idx[c.url])}
-        text+=t+(marks.length?marks.map(n=>'[['+n+']]').join(''):'')}
-      text=text.trim()||'Não encontrei evidência sólida nas fontes científicas para responder isso.';
-      out={role:'assistant',text,src}}
-  }catch(e){out={role:'assistant',err:true,text:navigator.onLine===false?'Sem internet agora. A IA precisa de conexão.':'Não consegui falar com a IA. Verifique a conexão e tente de novo.'}}
+  try{const r=prov==='gemini'?await callGemini(key,hist):await callClaude(key,hist);
+    out=r.err?{role:'assistant',err:true,text:r.err}:{role:'assistant',text:r.text||'Não encontrei evidência sólida nas fontes científicas para responder isso.',src:r.src,dropped:r.dropped||0,via:r.via,sep:r.sep||''}}
+  catch(e){out={role:'assistant',err:true,text:navigator.onLine===false?'Sem internet agora. A IA precisa de conexão.':'Não consegui falar com a IA. Verifique a conexão e tente de novo.'}}
   if(out.err){const u=chat[chat.length-1];if(u&&u.role==='user')u.failed=true}
   chat.push(out);aiBusy=false;saveChat();if(tab==='ia')renderIA()}
 
@@ -593,8 +631,13 @@ document.addEventListener('click',e=>{
   else if(act==='agcopy'){const u='https://'+AG_URL;try{navigator.clipboard.writeText(u).then(()=>toast('Link copiado'),()=>toast(u))}catch(_){toast(u)}}
   else if(act==='send')askAI();
   else if(act==='sugg'){$('#q').value=b.textContent;askAI()}
-  else if(act==='savekey'){const v=($('#akey').value||'').trim();if(!/^sk-ant-/.test(v)){toast('A chave começa com sk-ant-');return}try{localStorage.setItem('treino5.ak',v)}catch(_){}render()}
-  else if(act==='delkey'){if(armed!=='delkey'){armed='delkey';renderIA();return}armed='';try{localStorage.removeItem('treino5.ak')}catch(_){}render()}
+  else if(act==='savekey'){const p=b.dataset.p,v=($('#akey').value||'').trim();
+    if(p==='gemini'&&!/^AIza/.test(v)){toast('A chave do Gemini começa com AIza');return}
+    if(p==='claude'&&!/^sk-ant-/.test(v)){toast('A chave do Claude começa com sk-ant-');return}
+    ls(p==='gemini'?'treino5.gk':'treino5.ak',v);ls('treino5.ap',p);setupProv='';render();toast('IA ligada')}
+  else if(act==='prov'){const p=b.dataset.p;if(ls(p==='gemini'?'treino5.gk':'treino5.ak')){ls('treino5.ap',p);setupProv='';toast('Usando '+(p==='gemini'?'Gemini':'Claude'))}else setupProv=p;renderIA()}
+  else if(act==='cancelsetup'){setupProv='';renderIA()}
+  else if(act==='delkey'){if(armed!=='delkey'){armed='delkey';renderIA();return}armed='';const p=aiProv();ls(p==='gemini'?'treino5.gk':'treino5.ak',null);ls('treino5.ap',null);render()}
   else if(act==='newchat'){chat=[];saveChat();renderIA()}
   else if(act==='exp')exportData();
   else if(act==='impNo'){pending=null;$('#bkMsg').textContent='Importação cancelada.'}
